@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>АнтиФрод Россия — демо-страница</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+<style>
+:root{
+  --navy:#04122b; --navy2:#071c3d; --blue:#0d4d91; --blue2:#1668b8; --red:#e02b2b;
+  --red2:#c01818; --white:#fff; --gray:#eef2f7; --text:#1d2733; --muted:#5f6d7e;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:'Montserrat',Arial,sans-serif;color:var(--text);background:#fff;overflow-x:hidden}
+a{color:inherit}
+img{max-width:100%;display:block}
+.container{width:min(1240px,92vw);margin:0 auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;cursor:pointer;
+  background:var(--red);color:#fff;font:700 15px/1 'Montserrat',sans-serif;letter-spacing:.04em;
+  padding:17px 34px;border-radius:4px;text-transform:uppercase;text-decoration:none;transition:.2s}
+.btn:hover{background:var(--red2);transform:translateY(-2px)}
+.btn.blue{background:var(--blue2)}
+.btn.blue:hover{background:var(--blue)}
+.btn.ghost{background:transparent;border:2px solid rgba(255,255,255,.65)}
+.btn.ghost:hover{background:rgba(255,255,255,.12)}
+
+/* HEADER */
+.topbar{background:var(--navy);color:#fff;font-size:13px}
+.topbar .container{display:flex;justify-content:space-between;align-items:center;min-height:46px;gap:16px}
+.topbar a{text-decoration:none;opacity:.9}
+.topbar a:hover{opacity:1}
+.topbar .links{display:flex;gap:22px}
+.mainbar{position:sticky;top:0;z-index:50;background:rgba(4,18,43,.96);backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,.08)}
+.mainbar .container{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:74px}
+.brand{display:flex;align-items:center;gap:13px;text-decoration:none}
+.brand-mark{width:42px;height:42px;border-radius:8px;background:linear-gradient(135deg,var(--red),#8d0f0f);display:grid;place-items:center;color:#fff;font-weight:900;font-size:20px}
+.brand-name{color:#fff;font-weight:800;letter-spacing:.06em;line-height:1.05;font-size:15px}
+.brand-name small{display:block;font-weight:500;font-size:10px;letter-spacing:.22em;color:#9fb3cc}
+.nav{display:flex;align-items:center;gap:26px}
+.nav a{color:#dbe6f3;text-decoration:none;font-size:14px;font-weight:600}
+.nav a:hover{color:#fff}
+.nav .btn{padding:12px 22px;font-size:12px}
+.burger{display:none;background:none;border:0;color:#fff;font-size:24px;cursor:pointer}
+
+/* HERO */
+.hero{position:relative;color:#fff;background:
+  radial-gradient(900px 500px at 82% 12%, rgba(224,43,43,.28), transparent 60%),
+  radial-gradient(700px 450px at 10% 90%, rgba(22,104,184,.45), transparent 60%),
+  linear-gradient(115deg,#030c1e 0%,#071c3d 48%,#0b3a6d 100%);
+  padding:88px 0 110px;overflow:hidden}
+.hero:before,.hero:after{content:"";position:absolute;border:1px solid rgba(255,255,255,.09);border-radius:50%}
+.hero:before{width:620px;height:620px;right:-180px;top:-190px}
+.hero:after{width:430px;height:430px;left:-130px;bottom:-160px}
+.hero-grid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,430px);gap:45px;align-items:start}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);
+  padding:9px 16px;border-radius:30px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.hero h1{font-size:clamp(34px,5.2vw,62px);line-height:1.05;margin:25px 0 20px;font-weight:900;letter-spacing:-.01em;max-width:640px}
+.hero h1 span{color:#ff5252}
+.hero .sub{max-width:660px;font-size:clamp(16px,1.5vw,20px);line-height:1.55;color:#c8d6e7}
+.hero-actions{display:flex;gap:15px;flex-wrap:wrap;margin-top:35px}
+.hero-card{position:relative;z-index:2;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:26px;backdrop-filter:blur(8px);justify-self:end;width:100%;max-width:430px}
+.hero-card .date{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:#9fb3cc;font-weight:700}
+.hero-card .big{font-size:clamp(28px,3vw,40px);font-weight:900;margin:8px 0 14px}
+.hero-card .place{display:flex;gap:12px;align-items:center;color:#dce7f4;font-size:15px}
+.pin{width:38px;height:38px;border-radius:50%;background:rgba(224,43,43,.2);display:grid;place-items:center;font-size:17px}
+.hero-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:25px;border-top:1px solid rgba(255,255,255,.14);padding-top:20px}
+.hero-stats b{display:block;font-size:24px}
+.hero-stats span{font-size:11px;color:#9fb3cc;letter-spacing:.08em;text-transform:uppercase}
+
+/* MARQUEE */
+.marquee{background:var(--red);color:#fff;overflow:hidden;white-space:nowrap;padding:13px 0;font-weight:800;letter-spacing:.05em}
+.marquee-track{display:inline-flex;gap:48px;animation:slide 28s linear infinite}
+.marquee-track span{display:inline-flex;align-items:center;gap:48px}
+.marquee-track span:after{content:"•";opacity:.55}
+@keyframes slide{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* SECTIONS */
+.section{padding:88px 0}
+.section.dark{background:var(--navy);color:#fff}
+.section.gray{background:var(--gray)}
+.section-title{font-size:clamp(26px,3.6vw,44px);font-weight:900;line-height:1.1;margin:0 0 16px;color:var(--navy)}
+.section.dark .section-title{color:#fff}
+.section-sub{max-width:790px;color:var(--muted);font-size:17px;line-height:1.65;margin:0}
+.section.dark .section-sub{color:#b9c8da}
+.kicker{color:var(--red);font-weight:800;letter-spacing:.16em;text-transform:uppercase;font-size:12px;margin-bottom:12px}
+
+/* THEMES */
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:45px}
+.theme{position:relative;background:#fff;border:1px solid #dbe3ec;border-radius:10px;padding:28px 25px;overflow:hidden;transition:.25s}
+.theme:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(4,18,43,.10);border-color:#b8c8d8}
+.theme:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--red)}
+.theme h3{margin:0 0 10px;font-size:19px;color:var(--navy)}
+.theme p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.55}
+
+/* SPEAKERS */
+.speakers{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:45px}
+.speaker{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);border-radius:12px;padding:20px;transition:.25s}
+.speaker:hover{background:rgba(255,255,255,.09);transform:translateY(-4px)}
+.avatar{width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,#1e5f9e,#0a2a52);display:grid;place-items:center;font-weight:800;font-size:23px;color:#fff;margin-bottom:15px}
+.speaker h4{margin:0 0 7px;font-size:16px;line-height:1.3}
+.speaker p{margin:0;color:#a9bcd0;font-size:12.5px;line-height:1.45}
+.speaker .tag{display:inline-block;margin-top:13px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#ff8484;border:1px solid rgba(255,132,132,.35);padding:4px 9px;border-radius:20px}
+
+/* PROGRAM */
+.program-head{display:flex;justify-content:space-between;align-items:center;gap:30px;flex-wrap:wrap}
+.program-note{color:#8fa2b6;font-size:13px;margin-top:8px}
+.halls{display:flex;gap:10px;flex-wrap:wrap;margin:34px 0 30px}
+.hall-btn{border:1px solid #3d5573;background:transparent;color:#c9d8e8;padding:13px 27px;border-radius:40px;cursor:pointer;
+  font:700 13px/1 'Montserrat',sans-serif;letter-spacing:.05em;text-transform:uppercase;transition:.2s}
+.hall-btn:hover{border-color:#fff;color:#fff}
+.hall-btn.active{background:var(--red);border-color:var(--red);color:#fff}
+.session{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.10);border-left:4px solid var(--red);
+  border-radius:8px;padding:26px 30px;margin-bottom:16px}
+.session-top{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}
+.session-time{display:inline-block;background:rgba(224,43,43,.16);color:#ff8f8f;font-weight:800;font-size:13px;padding:7px 13px;border-radius:4px;white-space:nowrap}
+.session h3{margin:12px 0 0;font-size:20px;line-height:1.35;color:#fff}
+.session h3 b{color:#ffd7d7}
+.session-body{margin-top:18px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px}
+.session h5{margin:0 0 10px;color:#9fb3cc;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.session ol,.session ul{margin:0;padding-left:20px;color:#cdd9e6;font-size:14.5px;line-height:1.65}
+.session li{margin-bottom:7px}
+.session .mod{color:#dce7f4;font-size:14.5px;line-height:1.55}
+.session .mod b{color:#fff}
+.break{background:rgba(255,255,255,.03);border-left-color:#3d5573}
+.break h3{color:#c9d8e8;font-size:17px}
+.program-actions{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.uploader{margin-top:35px;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.25);border-radius:10px;padding:22px}
+.uploader strong{color:#fff}
+.uploader p{color:#a9bcd0;font-size:13px;margin:7px 0 12px}
+.uploader input{color:#fff}
+.status{margin-top:10px;font-size:13px;color:#8fd3a2}
+
+/* FORMS */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:45px;align-items:start}
+.form-card{background:#fff;border-radius:12px;padding:32px;box-shadow:0 24px 60px rgba(4,18,43,.16)}
+.form-card h3{margin:0 0 8px;color:var(--navy);font-size:24px}
+.form-card p{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 20px}
+.field{margin-bottom:15px}
+.field label{display:block;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#59667a;margin-bottom:7px}
+.field input,.field select,.field textarea{width:100%;padding:14px 15px;border:1px solid #c9d4e0;border-radius:5px;font:500 15px 'Montserrat',sans-serif;background:#fff}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid rgba(22,104,184,.35);border-color:var(--blue2)}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:11.5px;color:#6b7684;line-height:1.45;margin:18px 0}
+.consent input{margin-top:2px}
+.price-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:38px}
+.price{background:#fff;border:1px solid #d8e0ea;border-radius:10px;padding:28px;text-align:center}
+.price .amount{font-size:38px;font-weight:900;color:var(--navy);margin:10px 0 5px}
+.price .cat{color:var(--muted);font-size:14px;margin-bottom:18px}
+.price small{display:block;color:#8b96a5;font-size:11px;margin-bottom:18px}
+
+/* PARTNERS */
+.partners{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-top:40px}
+.partner{height:88px;background:#fff;border:1px solid #d8e0ea;border-radius:8px;display:grid;place-items:center;color:#7d8998;font-weight:800;font-size:13px}
+
+/* CTA / VENUE */
+.cta{background:linear-gradient(100deg,var(--red) 0%,#a41313 100%);color:#fff;text-align:center;padding:70px 0}
+.cta h2{margin:0 0 14px;font-size:clamp(26px,3.5vw,42px)}
+.cta p{max-width:700px;margin:0 auto 28px;color:#ffe3e3;font-size:17px;line-height:1.55}
+.venue{display:grid;grid-template-columns:1fr 1fr;gap:45px;align-items:center}
+.venue-map{height:330px;border-radius:12px;background:
+  linear-gradient(rgba(4,18,43,.75),rgba(4,18,43,.75)),
+  repeating-linear-gradient(45deg,#0d4d91 0 18px,#071c3d 18px 36px);
+  display:grid;place-items:center;color:#fff;font-weight:800;letter-spacing:.1em}
+.info-row{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:45px}
+.info{background:#fff;border:1px solid #d8e0ea;border-radius:10px;padding:24px}
+.info h4{margin:0 0 8px;color:var(--navy);font-size:16px}
+.info p{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
+footer{background:#020a19;color:#8fa2b6;padding:40px 0;font-size:13px}
+footer .container{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+
+@media(max-width:1200px){
+  .hero-grid{grid-template-columns:1fr}
+  .hero-card{justify-self:start;max-width:520px}
+}
+@media(max-width:1020px){
+  .split,.venue{grid-template-columns:1fr}
+  .themes,.speakers{grid-template-columns:repeat(2,1fr)}
+  .partners{grid-template-columns:repeat(3,1fr)}
+  .session-body{grid-template-columns:1fr}
+  .info-row{grid-template-columns:1fr}
+}
+@media(max-width:680px){
+  .section{padding:60px 0}
+  .themes,.speakers,.price-grid{grid-template-columns:1fr}
+  .partners{grid-template-columns:repeat(2,1fr)}
+  .nav{display:none}
+  .burger{display:block}
+  .session{padding:20px}
+  .session-top{flex-direction:column}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="container">
+    <div>Всероссийский форум по борьбе с мошенничеством в сфере высоких технологий</div>
+    <div class="links"><a href="tel:+70000000000">+7 (000) 000-00-00</a><a href="mailto:demo@example.ru">demo@example.ru</a></div>
+  </div>
+</div>
+
+<div class="mainbar">
+  <div class="container">
+    <a class="brand" href="#top">
+      <div class="brand-mark">AF</div>
+      <div class="brand-name">АНТИФРОД РОССИЯ<small>ДЕМО-ВЕРСИЯ</small></div>
+    </a>
+    <nav class="nav">
+      <a href="#about">О форуме</a>
+      <a href="#speakers">Спикеры</a>
+      <a href="#program">Программа</a>
+      <a href="#participation">Участие</a>
+      <a href="#partners">Партнеры</a>
+      <a class="btn" href="#registration">Регистрация</a>
+    </nav>
+    <button class="burger" onclick="document.querySelector('.nav').style.display=document.querySelector('.nav').style.display==='flex'?'none':'flex'">☰</button>
+  </div>
+</div>
+
+<header class="hero" id="top">
+  <div class="container hero-grid">
+    <div>
+      <div class="eyebrow">Всероссийский форум</div>
+      <h1>БОРЬБА С МОШЕННИЧЕСТВОМ<br>В СФЕРЕ <span>ВЫСОКИХ ТЕХНОЛОГИЙ</span></h1>
+      <p class="sub">Крупнейшее деловое мероприятие по борьбе с кибермошенничеством, объединяющее экспертов, представителей власти и бизнеса.</p>
+      <div class="hero-actions">
+        <a class="btn" href="#registration">Регистрация</a>
+        <a class="btn ghost" href="#program">Программа</a>
+      </div>
+    </div>
+    <aside class="hero-card">
+      <div class="date">10 декабря 2026</div>
+      <div class="big">Москва, ЦДП</div>
+      <div class="place"><span class="pin">📍</span><span>Цифровое Деловое Пространство<br>ул. Покровка, 47</span></div>
+      <div class="hero-stats">
+        <div><b>17</b><span>лет форуму</span></div>
+        <div><b>3</b><span>зала</span></div>
+        <div><b>20+</b><span>спикеров</span></div>
+      </div>
+    </aside>
+  </div>
+</header>
+
+<div class="marquee">
+  <div class="marquee-track">
+    <span>ПРОВЕРЕНО. ФРОДА НЕТ.</span><span>АНТИФРОД РОССИЯ 2026</span><span>ПРОТИВОДЕЙСТВИЕ МОШЕННИЧЕСТВУ</span><span>КИБЕРБЕЗОПАСНОСТЬ</span>
+    <span>ПРОВЕРЕНО. ФРОДА НЕТ.</span><span>АНТИФРОД РОССИЯ 2026</span><span>ПРОТИВОДЕЙСТВИЕ МОШЕННИЧЕСТВУ</span><span>КИБЕРБЕЗОПАСНОСТЬ</span>
+  </div>
+</div>
+
+<section class="section" id="about">
+  <div class="container">
+    <div class="kicker">АнтиФрод Россия</div>
+    <h2 class="section-title">Противодействие мошенничеству</h2>
+    <p class="section-sub">Тенденции, угрозы и системные решения для государства, финансового сектора, телекоммуникаций, ИТ-компаний и цифровых платформ.</p>
+    <div class="themes">
+      <div class="theme"><h3>Генеративные нейросети, Big Data и антифрод</h3><p>Технологии выявления, прогнозирования и предотвращения мошеннических сценариев.</p></div>
+      <div class="theme"><h3>Deepfakes</h3><p>Риски синтетического контента, верификация личности и защита цифровых каналов.</p></div>
+      <div class="theme"><h3>Фрод в кредитно-финансовой сфере</h3><p>Комплаенс, операционные риски, взаимодействие банков и регуляторов.</p></div>
+      <div class="theme"><h3>Фрод в ритейле и электронной коммерции</h3><p>Защита транзакций, покупателей и инфраструктуры цифровых платформ.</p></div>
+      <div class="theme"><h3>Операторский фрод</h3><p>Телеком-каналы, идентификация абонентов, профилактика мошеннического трафика.</p></div>
+      <div class="theme"><h3>Кибербезопасность и цифровая идентичность</h3><p>Инфраструктура доверия, защита учетных записей и противодействие атакам.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section dark" id="speakers">
+  <div class="container">
+    <div class="kicker">Спикеры форума 2026</div>
+    <h2 class="section-title">Приглашенные участники</h2>
+    <p class="section-sub">Представители органов государственной власти, финансового сектора, телекоммуникационных компаний, ИТ и информационной безопасности.</p>
+    <div class="speakers">
+      <div class="speaker"><div class="avatar">МБ</div><h4>Мирошников Борис Николаевич</h4><p>Председатель Организационного комитета форума, президент ассоциации НАМИБ, вице-президент ГК Гарда</p><span class="tag">Приглашен</span></div>
+      <div class="speaker"><div class="avatar">БС</div><h4>Боярский Сергей Михайлович</h4><p>Председатель Комитета Государственной Думы по информационной политике, информационным технологиям и связи</p><span class="tag">Приглашен</span></div>
+      <div class="speaker"><div class="avatar">ШМ</div><h4>Шадаев Максут Игоревич</h4><p>Министр цифрового развития, связи и массовых коммуникаций Российской Федерации</p><span class="tag">Приглашен</span></div>
+      <div class="speaker"><div class="avatar">ХА</div><h4>Храпов Андрей Иванович</h4><p>Заместитель Министра внутренних дел Российской Федерации, генерал-полковник полиции</p><span class="tag">Приглашен</span></div>
+      <div class="speaker"><div class="avatar">ША</div><h4>Шейкин Артем Геннадьевич</h4><p>Сенатор Российской Федерации, Первый заместитель председателя Комитета Совета Федерации по конституционному законодательству и государственному строительству</p><span class="tag">Приглашен</span></div>
+      <div class="speaker"><div class="avatar">АА</div><h4>Аксаков Анатолий Геннадьевич</h4><p>Депутат Государственной Думы Федерального Собрания Российской Федерации, председатель Комитета Государственной Думы по финансовому рынку</p><span class="tag">Приглашен</span></div>
+      <div class="speaker"><div class="avatar">МА</div><h4>Мошков Алексей Николаевич</h4><p>Помощник полномочного представителя Президента Российской Федерации в Центральном федеральном округе</p><span class="tag">Приглашен</span></div>
+      <div class="speaker"><div class="avatar">СТ</div><h4>Скворцова Татьяна Владимировна</h4><p>Директор Департамента развития технологий цифровой идентификации Минцифры России</p><span class="tag">Приглашена</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="invitation">
+  <div class="container split">
+    <div>
+      <div class="kicker">Участие</div>
+      <h2 class="section-title">Получите официальное приглашение на форум</h2>
+      <p class="section-sub">Чтобы принять участие во Всероссийском форуме «Борьба с мошенничеством в сфере высоких технологий», вы можете получить официальное приглашение от Организационного комитета.</p>
+      <div class="price-grid">
+        <div class="price"><div class="amount">40 000 руб.*</div><div class="cat">Для предприятий заказчиков</div><a class="btn blue" href="#registration">Регистрация</a><small>* НДС оплачивается отдельно</small></div>
+        <div class="price"><div class="amount">60 000 руб.*</div><div class="cat">Для компаний поставщиков рынка ИТ и ИБ</div><a class="btn blue" href="#registration">Регистрация</a><small>* НДС оплачивается отдельно</small></div>
+      </div>
+    </div>
+    <form class="form-card" id="registration" onsubmit="event.preventDefault();this.reset();alert('Демо-форма: заявка отправлена.')">
+      <h3>Регистрация на форум</h3>
+      <p>Заполните форму — мы пришлем актуальные пакеты сотрудничества и свободные форматы интеграции.</p>
+      <div class="field"><label>ФИО</label><input required placeholder="Иванов Иван Иванович"></div>
+      <div class="field"><label>Организация</label><input required placeholder="Наименование организации"></div>
+      <div class="field"><label>Должность</label><input placeholder="Должность"></div>
+      <div class="field"><label>E-mail</label><input type="email" required placeholder="name@company.ru"></div>
+      <div class="field"><label>Телефон</label><input required placeholder="+7 (___) ___-__-__"></div>
+      <label class="consent"><input type="checkbox" required> Нажимая кнопку «Отправить», я даю свое согласие на обработку моих персональных данных в соответствии с Федеральным законом от 27.07.2006 года № 152-ФЗ «О персональных данных».</label>
+      <button class="btn" type="submit">Отправить</button>
+    </form>
+  </div>
+</section>
+
+<section class="section dark" id="program">
+  <div class="container">
+    <div class="program-head">
+      <div>
+        <div class="kicker">Программа форума 2026</div>
+        <h2 class="section-title">Деловая программа</h2>
+        <div class="program-note">*В программе возможны изменения</div>
+      </div>
+      <div class="program-actions">
+        <button type="button" class="btn blue" id="lastUpdateBtn" hidden>Последнее обновление</button>
+        <button type="button" class="btn" id="toggleUploader">Обновить программу</button>
+      </div>
+      <div class="uploader" id="uploaderPanel" hidden>
+        <strong>Обновление программы</strong>
+        <p>Загрузите файл .xlsx / .xls или .docx с таблицей из двух колонок: «Время» и «Мероприятие».</p>
+        <input id="programFile" type="file" accept=".xlsx,.xls,.docx">
+        <div class="status" id="uploadStatus"></div>
+      </div>
+    </div>
+    <div class="halls" id="hallTabs"></div>
+    <div id="programContent"></div>
+  </div>
+</section>
+
+<section class="section gray" id="partners">
+  <div class="container">
+    <div class="kicker">Партнерство</div>
+    <h2 class="section-title">Станьте партнером форума</h2>
+    <p class="section-sub">Заполните форму — мы пришлем актуальные пакеты сотрудничества и свободные форматы интеграции.</p>
+    <div class="partners">
+      <div class="partner">ПАРТНЕР 1</div><div class="partner">ПАРТНЕР 2</div><div class="partner">ПАРТНЕР 3</div>
+      <div class="partner">ПАРТНЕР 4</div><div class="partner">ПАРТНЕР 5</div><div class="partner">ПАРТНЕР 6</div>
+    </div>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="container">
+    <h2>Присоединяйтесь к сообществу</h2>
+    <p>Следите за актуальными новостями и держите руку на пульсе вместе с нами.</p>
+    <a class="btn ghost" href="#">Телеграм-канал форума</a>
+  </div>
+</section>
+
+<section class="section" id="venue">
+  <div class="container venue">
+    <div>
+      <div class="kicker">Место проведения</div>
+      <h2 class="section-title">Цифровое Деловое Пространство</h2>
+      <p class="section-sub">Адрес: ул. Покровка, 47.<br>Ближайшее метро: Курская, Красные ворота.</p>
+    </div>
+    <div class="venue-map">КАРТА ПЛОЩАДКИ</div>
+  </div>
+</section>
+
+<section class="section gray">
+  <div class="container">
+    <div class="kicker">Контакты</div>
+    <h2 class="section-title">Организаторы</h2>
+    <div class="info-row">
+      <div class="info"><h4>По вопросам программы</h4><p>+7 (000) 000-00-00<br>demo@example.ru</p></div>
+      <div class="info"><h4>По вопросам участия и партнерства</h4><p>+7 (000) 000-00-00, доб. 3309, 3315<br>demo@example.ru</p></div>
+      <div class="info"><h4>По вопросам информационного партнерства</h4><p>+7 (000) 000-00-00, доб. 3308<br>demo@example.ru</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div>© 2026. Шаблон для демонстрационных целей.</div>
+    <div>Демо-страница. Не является официальным сайтом.</div>
+  </div>
+</footer>
+
+<!-- НАЧАЛО ЕДИНСТВЕННОГО РЕДАКТИРУЕМОГО БЛОКА «ПРОГРАММА» -->
+<script id="program-data" type="application/json">
+{
+  "halls": [
+    "Большой зал",
+    "Малый зал",
+    "Лекторий"
+  ],
+  "sessions": [
+    {
+      "hall": "Большой зал",
+      "time": "09:00 - 10:00",
+      "title": "Регистрация участников и приветственный кофе-брейк",
+      "topics": [],
+      "moderator": "",
+      "speakers": []
+    },
+    {
+      "hall": "Большой зал",
+      "time": "10:00 - 11:30",
+      "title": "Открытие. Пленарная сессия: «Единый контур антифрода: регуляторная архитектура 2026–2027 г.г.»",
+      "topics": [
+        "Новая регуляторная архитектура: ход внедрения «Антифрод 2.0». Контуры и приоритеты пакета мер «Антифрод 3.0»",
+        "Роль Оперативного штаба в координации мер по противодействию мошенничеству",
+        "Практика применения ГИС «Антифрод»",
+        "Расширение участников контура",
+        "Межотраслевой обмен данными и практика взаимодействия участников контура"
+      ],
+      "moderator": "Мирошников Б.Н., Председатель Организационного комитета форума, Президент НАМИБ.",
+      "speakers": [
+        "Представитель Оперативного штаба Правительства Российской Федерации по борьбе с кибермошенничеством",
+        "Храпов А.И., Заместитель Министра внутренних дел Российской Федерации",
+        "Боярский С.М., Председатель Комитета Государственной Думы по информационной политике, информационным технологиям и связи",
+        "Шейкин А.Г., Сенатор Российской Федерации, Первый заместитель председателя Комитета Совета Федерации по конституционному законодательству и государственному строительству",
+        "Качанов О.Ю., Заместитель министра цифрового развития, связи и массовых коммуникаций",
+        "Немов Ф.Н., УБК Министерства внутренних дел Российской Федерации",
+        "Уваров В.А., Директор Департамента информационной безопасности Банка России",
+        "Скворцова Т.В., Директор Департамента развития технологий цифровой идентификации Минцифры России",
+        "Баулин В.В., Генеральный директор, «Ф6»",
+        "Велигодский С.С., Директор департамента противодействия мошенничеству, «Сбербанк»",
+        "Минаев А.А., Директор по стратегическому развитию, «РВБ»"
+      ]
+    },
+    {
+      "hall": "Большой зал",
+      "time": "11:30 - 12:00",
+      "title": "Обход выставочной экспозиции",
+      "topics": [],
+      "moderator": "",
+      "speakers": []
+    },
+    {
+      "hall": "Большой зал",
+      "time": "12:00 - 13:30",
+      "title": "Сессия «Опасные технологии и ИИ против мошенников»",
+      "topics": [
+        "Защита интересов граждан в условиях развития технологий ИИ. Позиции государства, финтеха и разработчиков ИИ. ГЧП",
+        "ИИ как обязательный элемент антифрод-контура",
+        "Скорость адаптации защитных моделей против скорости обновления атак",
+        "Актуальные вопросы: цифровая идентичность как точка атаки; «красная кнопка», дипфейки"
+      ],
+      "moderator": "Салихов Т.Ю., Следственный комитет Российской Федерации",
+      "speakers": [
+        "Ермаков Д.С., Руководитель департамента по противодействию финансовому мошенничеству, «Ф6»",
+        "Соленик В.С., Директор по кибербезопасности, «СберТех»",
+        "Сальников Г.С., врио Директора Департамента обеспечения кибербезопасности Минцифры России",
+        "Лазарева Е.С., Народный фронт",
+        "Мещерин Н.М., Директор Центра безопасности, МАХ"
+      ]
+    },
+    {
+      "hall": "Большой зал",
+      "time": "13:30 - 14:30",
+      "title": "Обед",
+      "topics": [],
+      "moderator": "",
+      "speakers": []
+    },
+    {
+      "hall": "Большой зал",
+      "time": "14:30 - 16:00",
+      "title": "Сессия «Регулирование: финансовый сектор, телеком и цифровые платформы»",
+      "topics": [
+        "Антифрод 2.0: новые требования и практика внедрения",
+        "Комплаенс-архитектура банков в условиях расширенной ответственности",
+        "Роль операторов связи как полноценных участников контура",
+        "Взаимодействие с ГИС «Антифрод»: форматы, сроки, качество данных"
+      ],
+      "moderator": "Андержанов Б.Р., Директор Департамента стратегического развития, АБР.",
+      "speakers": [
+        "Уваров В.А., Директор Департамента информационной безопасности Банка России",
+        "Ипатов А.С., Исполнительный директор, Департамент противодействия мошенничеству, «Сбербанк»",
+        "Куранов А.А., Директор Дирекции по предупреждению мошенничества, «МегаФон»",
+        "Емелин А.В., Председатель НСФР",
+        "Пятиизбянцев Н.П., «ГПБ»",
+        "Представитель платформы «Ozon»"
+      ]
+    },
+    {
+      "hall": "Большой зал",
+      "time": "16:00 - 16:15",
+      "title": "Перерыв",
+      "topics": [],
+      "moderator": "",
+      "speakers": []
+    },
+    {
+      "hall": "Большой зал",
+      "time": "16:15 - 17:45",
+      "title": "Пленарная сессия «Международный контур против трансграничных преступлений, совершаемых с использованием цифровых технологий»",
+      "topics": [
+        "Совершенствование межгосударственной нормативно-правовой базы и создание общего механизма реагирования на трансграничное мошенничество",
+        "Создание межгосударственной базы электронных цифровых следов кибер-преступлений",
+        "Совершенствование цифровых каналов автоматизированного обмена оперативной информацией"
+      ],
+      "moderator": "Салихов Т.Ю., Следственный комитет Российской Федерации.",
+      "speakers": [
+        "Филиппов Д.В., Заместитель начальника Следственного департамента МВД России",
+        "Стрельцов И.А., Заместитель руководителя Главного управления криминалистики (Криминалистического центра) Следственного комитета Российской Федерации",
+        "Мотолько А.Ф., Начальник главного управления цифрового развития предварительного следствия центрального аппарата Следственного комитета Республики Беларусь",
+        "Понкратова А.А., УБК МВД России",
+        "Представитель Правоохранительной Академии Республики Узбекистан",
+        "Представитель Генеральной прокуратуры Республики Казахстан"
+      ]
+    },
+    {
+      "hall": "Большой зал",
+      "time": "18:00 - 21:00",
+      "title": "Завершение форума. Неформальное общение",
+      "topics": [],
+      "moderator": "",
+      "speakers": []
+    },
+    {
+      "hall": "Малый зал",
+      "time": "12:00 - 13:30",
+      "title": "Демо-день ИЦК «Финансы»",
+      "topics": [
+        "Принципы работы отраслевых полигонов ИЦК «Финансы»",
+        "Текущие подходы к тестированию NGFW",
+        "Взаимодействие разработчиков и заказчиков, польза для финансовых организаций",
+        "Возможность использования полученных результатов в других отраслях"
+      ],
+      "moderator": "Бабкин А.В., Первый Вице-Президент, «Газпромбанк».",
+      "speakers": [
+        "Панов И.Н., Директор Департамента трансформации и операционного контроля информационных технологий, «ПСБ»",
+        "Фирстов А.А., Директор проектов, «Сбербанк»",
+        "Волчков П.В., Директор центра по информационной безопасности, «Инфосистемы Джет»",
+        "Круглов В.В., Директор Департамента общебанковских технологий, «МКБ»."
+      ]
+    },
+    {
+      "hall": "Малый зал",
+      "time": "13:30 - 14:30",
+      "title": "Обед",
+      "topics": [],
+      "moderator": "",
+      "speakers": []
+    },
+    {
+      "hall": "Малый зал",
+      "time": "14:30 - 16:00",
+      "title": "Трек «Цифровая идентичность как точка атаки и защиты»",
+      "topics": [
+        "IMEI, SIM, eSIM и центральная база идентификаторов оборудования",
+        "Цифровая идентичность (ЕСИА, ЕБС): возможности и ограничения",
+        "Атаки через телеком-каналы и клиентские устройства",
+        "«Красная кнопка» на Госуслугах как новый инструмент защиты гражданина"
+      ],
+      "moderator": "Скворцова Т.В., Директор Департамента развития технологий цифровой идентификации Минцифры России.",
+      "speakers": [
+        "Семенов Е.Н., Заместитель генерального директора, «Центр биометрических технологий»",
+        "Понкратова А.А., УБК МВД России",
+        "Кабрера М.А., Руководитель направления Дирекции по работе с органами государственной власти, «Вымпелком»",
+        "Смышляев С.В., Генеральный директор, «КриптоПро»",
+        "Представитель мессенджера MAX."
+      ]
+    },
+    {
+      "hall": "Малый зал",
+      "time": "16:00–16:15",
+      "title": "Перерыв",
+      "topics": [],
+      "moderator": "",
+      "speakers": []
+    },
+    {
+      "hall": "Малый зал",
+      "time": "16:15–17:45",
+      "title": "Сессия «Финансовая ответственность и модель распределения ущерба»",
+      "topics": [
+        "Граница ответственности банка, оператора связи и клиента",
+        "Межведомственное реагирование и взаимодействие с правоохранительными органами при сопровождении инцидентов",
+        "Дропперство: текущая ситуация, профилактика и общественные кампании"
+      ],
+      "moderator": "Емелин А.В., Председатель НСФР.",
+      "speakers": [
+        "Ткаченко И.В., Заместитель начальника управления противодействия мошенничеству Департамента по обеспечению безопасности, «ВТБ»",
+        "Представитель Банка России",
+        "Представитель «Вымпелком»",
+        "Представитель «ЭР-Телеком»."
+      ]
+    },
+    {
+      "hall": "Лекторий",
+      "time": "12:00 - 13:30",
+      "title": "Сессия «Антифрод в телекоме»",
+      "topics": [
+        "Телеком как первый рубеж защиты",
+        "Подмена номера / SIM-box и мошеннический трафик. Актуальная картина",
+        "Риски eSIM и виртуальных АТС",
+        "Мессенджеры и кросс-доменные сценарии атак",
+        "Признаки и правила выявления мошенничества",
+        "Борьба с дропперством",
+        "Самозапреты в контексте реализации пакета «Антифрод 3.0»"
+      ],
+      "moderator": "Представитель Минцифры России.",
+      "speakers": [
+        "Хренов С.Н., Директор по предотвращению мошенничества и потерь доходов, «МегаФон»",
+        "Представитель Минцифры России",
+        "Представитель «Вымпелком»",
+        "Представитель «РТ Лабс»."
+      ]
+    },
+    {
+      "hall": "Лекторий",
+      "time": "13:30 - 14:30",
+      "title": "Обед",
+      "topics": [],
+      "moderator": "",
+      "speakers": []
+    },
+    {
+      "hall": "Лекторий",
+      "time": "14:30 - 16:00",
+      "title": "Трек «Правоохранительный контур антифрода: от сигнала до результата»",
+      "topics": [
+        "Расследование кибермошенничества в условиях Антифрод 2.0 и 3.0",
+        "Межведомственное взаимодействие и эффективность уголовного преследования",
+        "Кибермошенничество: оперативная работа, следствие и судебная перспектива"
+      ],
+      "moderator": "Толкачев М.А., Заместитель начальника Управления по организации борьбы с противоправным использованием информационно-коммуникационных технологий (УБК), МВД РФ.",
+      "speakers": [
+        "Муранов М.Г., Следственный комитет Российской Федерации",
+        "Представитель Генеральной прокуратуры Российской Федерации",
+        "Представитель ФинЦЕРТ",
+        "Представитель WB Банка."
+      ]
+    },
+    {
+      "hall": "Лекторий",
+      "time": "16:15 - 17:45",
+      "title": "Сессия «Антифрод и общество: защита граждан и профилактика преступлений в цифровой среде»",
+      "topics": [
+        "Новые мошеннические схемы и информирование граждан",
+        "Противодействие мошенничеству на цифровых платформах",
+        "Борьба со схемами, направленными на школьников, абитуриентов и молодёжь"
+      ],
+      "moderator": "Представитель Генеральной прокуратуры Российской Федерации",
+      "speakers": [
+        "Представитель Оперативного штаба Правительства Российской Федерации по борьбе с кибермошенничеством",
+        "Бакулин В.С., Руководитель службы текущего мониторинга управления противодействия мошенничеству Департамента по обеспечению безопасности, «ВТБ»",
+        "Ситников В.А., Директор по продукту, «Union Media Group»",
+        "Лазарева Е.С., Народный фронт; Представитель Центра правовой помощи гражданам в цифровой среде РКН."
+      ]
+    }
+  ]
+}
+</script>
+<!-- КОНЕЦ ЕДИНСТВЕННОГО РЕДАКТИРУЕМОГО БЛОКА «ПРОГРАММА» -->
+
+<script>
+const dataEl=document.getElementById('program-data');
+let program;
+try{program=JSON.parse(dataEl.textContent)}catch(e){program={halls:[],sessions:[]}}
+const tabs=document.getElementById('hallTabs'),content=document.getElementById('programContent');
+const HALLS=['Большой зал','Малый зал','Лекторий'];
+let activeHall=HALLS[0];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+document.getElementById('toggleUploader').addEventListener('click',()=>{
+  const panel=document.getElementById('uploaderPanel');
+  panel.hidden=!panel.hidden;
+});
+
+function render(){
+  tabs.innerHTML='';
+  HALLS.forEach(h=>{
+    const b=document.createElement('button');
+    b.className='hall-btn'+(h===activeHall?' active':'');
+    b.textContent=h;b.onclick=()=>{activeHall=h;render()};tabs.appendChild(b);
+  });
+  const items=program.sessions.filter(s=>s.hall===activeHall||s.hall==='Все залы');
+  content.innerHTML=items.length?items.map(s=>{
+    const body=s.html?`<div class="session-body"><div class="rich">${s.html}</div></div>`
+      :(s.topics?.length?`<div class="session-body"><div><h5>Темы к обсуждению</h5><ol>${s.topics.map(t=>`<li>${esc(t)}</li>`).join('')}</ol></div>
+      <div>${s.moderator?`<h5>Модератор</h5><p class="mod"><b>${esc(s.moderator)}</b></p>`:''}
+      ${s.speakers?.length?`<h5>Приглашённые спикеры</h5><ul>${s.speakers.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div></div>`:'');
+    const isBreak=!s.html&&!s.topics?.length&&!s.speakers?.length&&!s.moderator;
+    return `<article class="session${isBreak?' break':''}">
+      <div class="session-top"><div><span class="session-time">${esc(s.time)}</span><h3>${esc(s.title)}</h3></div></div>
+      ${body}
+    </article>`}).join(''):'<p class="program-note">Для выбранного зала программа пока не заполнена.</p>';
+}
+
+function firstNonEmptyNode(box){
+  for(const n of [...box.childNodes]){
+    if(n.nodeType===3 && !n.textContent.trim()) continue;
+    if(n.nodeType===1 && !n.textContent.trim() && !n.querySelector('*')) continue;
+    return n;
+  }
+  return null;
+}
+
+function lineBlocks(box){
+  const blocks=[];
+  const push=h=>{if(h&&h.trim())blocks.push(h.trim())};
+  [...box.childNodes].forEach(n=>{
+    if(n.nodeType===3){
+      n.textContent.split(/\n/).forEach(x=>push(`<p>${esc(x)}</p>`));
+      return;
+    }
+    if(n.nodeType!==1)return;
+    const tag=n.tagName;
+    if(['UL','OL','TABLE','BLOCKQUOTE'].includes(tag)){
+      push(n.outerHTML);
+      return;
+    }
+    const parts=n.innerHTML.split(/<br\s*\/?>/i);
+    if(parts.length>1){
+      parts.forEach(x=>push(`<p>${x}</p>`));
+    }else{
+      push(n.outerHTML);
+    }
+  });
+  return blocks;
+}
+
+function blockText(html){
+  const t=document.createElement('div');
+  t.innerHTML=html;
+  return t.textContent.replace(/\s+/g,' ').trim();
+}
+
+function parseEventCell(html){
+  const box=document.createElement('div');
+  box.innerHTML=html;
+  const blocks=lineBlocks(box).filter(b=>blockText(b)!=='');
+  let hall='Все залы';
+
+  let hallIdx=blocks.findIndex(b=>{
+    const t=blockText(b).toLowerCase();
+    return HALLS.some(h=>t===h.toLowerCase());
+  });
+  if(hallIdx===-1){
+    hallIdx=blocks.findIndex(b=>{
+      const t=blockText(b).toLowerCase();
+      return HALLS.some(h=>t.startsWith(h.toLowerCase()) && t.length<=h.length+5);
+    });
+  }
+  if(hallIdx>-1){
+    const t=blockText(blocks[hallIdx]).toLowerCase();
+    hall=HALLS.find(h=>t.startsWith(h.toLowerCase()));
+    blocks.splice(hallIdx,1);
+  }
+
+  const title=blocks.length?blockText(blocks[0]).replace(/^Название\s*:?\s*/i,'').trim():'';
+  if(blocks.length)blocks.shift();
+  return {title,hall,html:blocks.join('')};
+}
+
+function apply(rows){
+  program={halls:HALLS,sessions:rows};
+  activeHall=HALLS[0];
+  dataEl.textContent=JSON.stringify(program,null,2);
+  render();
+  const now=new Date();
+  const stamp=String(now.getDate()).padStart(2,'0')+'.'+String(now.getMonth()+1).padStart(2,'0')+'.'+now.getFullYear();
+  localStorage.setItem('programLastUpdate',stamp);
+  const btn=document.getElementById('lastUpdateBtn');
+  btn.hidden=false;
+  btn.textContent='Последнее обновление '+stamp;
+  document.getElementById('uploaderPanel').hidden=true;
+  document.getElementById('uploadStatus').textContent='';
+}
+
+document.getElementById('programFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const st=document.getElementById('uploadStatus');st.textContent='Обработка файла…';
+  try{
+    if(/\.(xlsx|xls)$/i.test(f.name)){
+      const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellHTML:true});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const range=XLSX.utils.decode_range(ws['!ref']);
+      const rows=[];
+      for(let r=range.s.r;r<=range.e.r;r++){
+        const timeCell=ws[XLSX.utils.encode_cell({r,c:range.s.c})];
+        const eventCell=ws[XLSX.utils.encode_cell({r,c:range.s.c+1})];
+        const time=timeCell?String(timeCell.w??timeCell.v??'').trim():'';
+        const eventText=eventCell?String(eventCell.w??eventCell.v??'').replace(/\s+/g,' ').trim():'';
+        if(/^время$/i.test(time) && /^мероприятие$/i.test(eventText)) continue;
+        if(!time && !eventText) continue;
+        let html='';
+        if(eventCell){
+          if(eventCell.h) html=eventCell.h;
+          else{
+            const text=String(eventCell.v??'').replace(/\r\n?/g,'\n');
+            html=text.split('\n').map(x=>`<p>${esc(x)}</p>`).join('');
+          }
+        }
+        const parsed=parseEventCell(html);
+        rows.push({hall:parsed.hall,time,title:parsed.title,html:parsed.html});
+      }
+      apply(rows);
+    }else if(/\.docx$/i.test(f.name)){
+      const r=await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()});
+      const doc=new DOMParser().parseFromString(r.value,'text/html');
+      const rows=[];
+      [...doc.querySelectorAll('table')].forEach(table=>{
+        [...table.querySelectorAll('tr')].forEach((tr,ri)=>{
+          const cells=tr.querySelectorAll('td,th');
+          if(cells.length!==2)return;
+          const time=cells[0].textContent.replace(/\s+/g,' ').trim();
+          const eventText=cells[1].textContent.replace(/\s+/g,' ').trim();
+          if(/^время$/i.test(time) && /^мероприятие$/i.test(eventText))return;
+          const parsed=parseEventCell(cells[1].innerHTML);
+          if(!time && !parsed.title && !parsed.html)return;
+          rows.push({hall:parsed.hall,time,title:parsed.title,html:parsed.html});
+        });
+      });
+      if(!rows.length)throw new Error('В документе не найдены таблицы из двух колонок.');
+      apply(rows);
+    }else throw new Error('Поддерживаются .xlsx, .xls и .docx.');
+  }catch(err){st.textContent='Ошибка: '+err.message}
+});
+const savedStamp=localStorage.getItem('programLastUpdate');
+if(savedStamp){
+  const btn=document.getElementById('lastUpdateBtn');
+  btn.hidden=false;
+  btn.textContent='Последнее обновление '+savedStamp;
+}
+render();
+</script>
+</body>
+</html>

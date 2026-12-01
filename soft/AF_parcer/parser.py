@@ -26,15 +26,10 @@ def norm(text):
     if not text:
         return ""
     text = text.replace("\xa0", " ").replace("\u200b", "")
-    # Единый вид кавычек
     text = re.sub(r"[«»„“”]", '"', text)
-    # Единый вид тире и дефисов
     text = re.sub(r"[–—−]", "-", text)
-    # Сжимаем пробелы и переносы строк
     text = re.sub(r"\s+", " ", text).strip()
-    # Убираем лишние пробелы перед знаками препинания
     text = re.sub(r"\s+([.,:;!?)\]])", r"\1", text)
-    # Убираем лишние пробелы сразу после открывающих скобок
     text = re.sub(r"([(\[])\s+", r"\1", text)
     return text
 
@@ -52,7 +47,6 @@ def fetch_html(url):
         page.goto(url, wait_until="networkidle", timeout=60000)
         page.wait_for_timeout(3000)
 
-        # Плавная прокрутка страницы через JS для срабатывания lazy-load Tilda без кликов по ссылкам
         page.evaluate("""async () => {
             for (let y = 0; y <= document.body.scrollHeight; y += 800) {
                 window.scrollTo(0, y);
@@ -62,7 +56,6 @@ def fetch_html(url):
         }""")
         page.wait_for_timeout(1500)
 
-        # Раскрываем все вкладки залов в программе
         for tab_name in ["Большой зал", "Малый зал", "Лекторий"]:
             try:
                 loc = page.locator(f"text='{tab_name}'").last
@@ -83,13 +76,12 @@ def extract_sections(html):
     soup = BeautifulSoup(html, "html.parser")
     data = {sec: set() for sec in SECTIONS}
 
-    # Удаляем скрипты и стили
     for tag in soup(["script", "style", "noscript"]):
         tag.decompose()
 
     lines = [norm(s) for s in soup.stripped_strings if norm(s)]
 
-    # 1. ДАТА (ищем дату в первом экране до блока "Что обсудим")
+    # 1. ДАТА
     date_re = re.compile(r"^\d{1,2}\s+[а-яё]+\s+202\d$", re.IGNORECASE)
     for line in lines:
         if "Что обсудим" in line:
@@ -98,7 +90,7 @@ def extract_sections(html):
             data["Дата"].add(line)
             break
 
-    # 2. МЕСТО ПРОВЕДЕНИЯ (игнорируем пункт верхнего меню, берем основной блок с адресом)
+    # 2. МЕСТО ПРОВЕДЕНИЯ
     for idx, line in enumerate(lines):
         if "Цифровое Деловое Пространство" in line or "ул. Покровка" in line:
             start = max(0, idx - 1)
@@ -110,7 +102,7 @@ def extract_sections(html):
             data["Место проведения"].add(" | ".join(chunk))
             break
 
-    # 3. СПИКЕРЫ (сохраняем статус *приглашен к участию в карточке спикера)
+    # 3. СПИКЕРЫ (сохраняем статус *приглашен к участию)
     in_speakers = False
     fio_re = re.compile(
         r"^[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+(\s+[А-ЯЁ][а-яё-]+)?$"
@@ -151,7 +143,7 @@ def extract_sections(html):
                 continue
         i += 1
 
-    # 4. ПРОГРАММА (группируем по сессиям, сохраняя смысловые пункты и статус приглашения)
+    # 4. ПРОГРАММА
     in_program = False
     current_session_header = ""
     time_re = re.compile(r"^\d{2}:\d{2}\s*-\s*\d{2}:\d{2}$")
@@ -203,7 +195,7 @@ def extract_sections(html):
                     data["Программа"].add(f"{current_session_header} {line}")
         idx += 1
 
-    # 5. ПАРТНЁРЫ (извлекаем чистое имя файла логотипа или alt-текст без CDN-параметров ресайза)
+    # 5. ПАРТНЁРЫ
     soup_raw = BeautifulSoup(html, "html.parser")
     partner_zone = False
     for el in soup_raw.find_all(["div", "img", "p", "h2", "h3", "strong"]):
@@ -230,23 +222,18 @@ def extract_sections(html):
 
 
 def is_similar(str1, str2, threshold=0.85):
-    """Проверяет сходство двух строк через difflib.SequenceMatcher.
-    Исключение: изменение статуса '*приглашен' всегда считается значимым изменением.
-    """
+    """Проверяет сходство двух строк (порог 85%). Изменение статуса '*приглашен' не игнорируется."""
     inv1 = "*приглашен" in str1.lower()
     inv2 = "*приглашен" in str2.lower()
     if inv1 != inv2:
         return False
 
-    # Убираем префикс сессии [10:00 - 11:30 | ...] для чистого сравнения текста
     s1 = re.sub(r"^\[.*?\]\s*", "", str1).lower()
     s2 = re.sub(r"^\[.*?\]\s*", "", str2).lower()
 
-    # Унифицируем нумерацию списков в начале строки (1) -> 1.)
     s1 = re.sub(r"^(\d+)[).]\s*", r"\1. ", s1)
     s2 = re.sub(r"^(\d+)[).]\s*", r"\1. ", s2)
 
-    # Унифицируем ФИО формата "Фамилия Имя Отчество" -> "Фамилия И.О."
     fio_full_re = re.compile(
         r"\b([а-яё]{2,})\s+([а-яё])[а-яё]+\s+([а-яё])[а-яё]+\b"
     )
@@ -260,7 +247,7 @@ def is_similar(str1, str2, threshold=0.85):
 
 
 def compare_sections(old_data, new_data, similarity_threshold=0.85):
-    """Сравнивает множества элементов по каждому разделу и отфильтровывает мелкие правки >= 85% сходства."""
+    """Сравнивает множества элементов по каждому разделу."""
     changes = {}
     has_any_changes = False
 
@@ -303,14 +290,13 @@ def compare_sections(old_data, new_data, similarity_threshold=0.85):
 
 
 def create_markers_html(current_html, changes):
-    """Создает HTML-файл с полупрозрачной красной заливкой поверх всех добавленных или измененных блоков."""
+    """Создает HTML-файл с полупрозрачной красной заливкой поверх добавленных блоков."""
     soup = BeautifulSoup(current_html, "html.parser")
 
     added_items = []
     for section_data in changes.values():
         added_items.extend(section_data["added"])
 
-    # Добавляем стиль полупрозрачной красной заливки поверх стилей Tilda
     style_tag = soup.new_tag("style")
     style_tag.string = """
     .af-diff-highlight {
@@ -324,7 +310,6 @@ def create_markers_html(current_html, changes):
         soup.head.append(style_tag)
 
     for item in added_items:
-        # Подсветка логотипов партнеров
         if item.startswith("Логотип ("):
             filename = item.replace("Логотип (", "").rstrip(")")
             for img in soup.find_all("img"):
@@ -338,7 +323,6 @@ def create_markers_html(current_html, changes):
                     ]
             continue
 
-        # Очищаем служебные префиксы [10:00 - 11:30 | ...] и приписку статуса для точного поиска текста в DOM
         clean_item = re.sub(r"^\[.*?\]\s*", "", item)
         clean_item = re.sub(
             r"\s*\(\*приглашен.*?\)$", "", clean_item, flags=re.IGNORECASE
@@ -348,7 +332,6 @@ def create_markers_html(current_html, changes):
         if len(target_phrase) < 4:
             continue
 
-        # Подсвечиваем родительский блок найденного текстового узла
         search_snippet = re.escape(target_phrase[:35])
         for tag in soup.find_all(string=re.compile(search_snippet)):
             parent = tag.find_parent(
@@ -395,11 +378,9 @@ def save_report(changes):
 
 
 def main():
-    # Удаляем старый отчет перед новым запуском
     if os.path.exists(FILE_REPORT):
         os.remove(FILE_REPORT)
 
-    # Определяем эталонный файл для сравнения (при первом запуске AntiFraud2026_0.html, далее AntiFraud2026_new.html)
     base_file = FILE_NEW if os.path.exists(FILE_NEW) else FILE_INIT
     if not os.path.exists(base_file):
         raise FileNotFoundError(f"Не найден базовый файл: {base_file}")
@@ -425,11 +406,9 @@ def main():
 
     print("Обнаружены изменения! Сохраняем файлы и отчет...")
 
-    # Сохраняем актуальную версию страницы для следующих ежедневных проверок
     with open(FILE_NEW, "w", encoding="utf-8") as f:
         f.write(current_html)
 
-    # Генерируем HTML с красной полупрозрачной заливкой и текстовый отчет
     create_markers_html(current_html, changes)
     save_report(changes)
 

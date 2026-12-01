@@ -1,8 +1,5 @@
 import os
 import re
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
@@ -11,13 +8,8 @@ BASE_DIR = "soft/AF_parcer"
 FILE_INIT = os.path.join(BASE_DIR, "AntiFraud2026_0.html")
 FILE_NEW = os.path.join(BASE_DIR, "AntiFraud2026_new.html")
 FILE_MARKERS = os.path.join(BASE_DIR, "AntiFraud2026_markers.html")
+FILE_REPORT = os.path.join(BASE_DIR, "report.txt")
 MARKERS_PUBLIC_URL = "https://github.io"
-
-EMAIL_TO = "suryanus@yandex.ru"
-EMAIL_FROM = (os.environ.get("SMTP_USER") or "").strip()
-EMAIL_PASS = (os.environ.get("SMTP_PASS") or "").replace(" ", "").strip()
-SMTP_SERVER = "://gmail.com"
-SMTP_PORT = 465
 
 SECTIONS = ["Дата", "Место проведения", "Программа", "Партнёры", "Спикеры"]
 
@@ -27,16 +19,16 @@ def clean_text(text):
 
 
 def fetch_html(url):
-    """Загружает страницу через Chromium с полноценным User-Agent и прокруткой."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
             viewport={"width": 1440, "height": 900},
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            locale="ru-RU"
         )
         page = context.new_page()
-        page.goto(url, wait_until="networkidle", timeout=60000)
-        page.wait_for_timeout(3000)
+        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(4000)
         for _ in range(15):
             page.mouse.wheel(0, 1500)
             page.wait_for_timeout(300)
@@ -49,7 +41,6 @@ def fetch_html(url):
         html = page.content()
         browser.close()
     return html
-
 
 
 def extract_sections(html):
@@ -212,8 +203,7 @@ def create_markers_html(current_html, changes):
         f.write(str(soup))
 
 
-def send_email(changes):
-    import socket
+def save_report(changes):
     lines = ["Обнаружены изменения на сайте АнтиФрод Россия:\n"]
 
     for section in SECTIONS:
@@ -235,31 +225,17 @@ def send_email(changes):
         lines.append("")
 
     lines.append(f"Файл с визуальной подсветкой изменений:\n{MARKERS_PUBLIC_URL}")
-    body = "\n".join(lines)
-
-    msg = MIMEMultipart()
-    msg["From"] = EMAIL_FROM
-    msg["To"] = EMAIL_TO
-    msg["Subject"] = "Обновление АнтиФрод"
-    msg.attach(MIMEText(body, "plain", "utf-8"))
-
-    # Принудительно получаем IPv4-адрес ://gmail.com, чтобы избежать gaierror
-    gmail_ip = socket.gethostbyname("://gmail.com")
-    print(f"Подключаемся к Google SMTP ({gmail_ip}:587)...")
-
-    with smtplib.SMTP("://gmail.com", 587, timeout=30) as server:
-        server.ehlo()
-        server.starttls()
-        server.ehlo()
-        server.login(EMAIL_FROM, EMAIL_PASS)
-        server.send_message(msg)
-    print("Письмо успешно отправлено.")
+    with open(FILE_REPORT, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
 
 
 def main():
+    if os.path.exists(FILE_REPORT):
+        os.remove(FILE_REPORT)
+
     base_file = FILE_NEW if os.path.exists(FILE_NEW) else FILE_INIT
     if not os.path.exists(base_file):
-        raise FileNotFoundError(f"Не найден базовый файл для сравнения: {base_file}")
+        raise FileNotFoundError(f"Не найден базовый файл: {base_file}")
 
     with open(base_file, "r", encoding="utf-8") as f:
         old_html = f.read()
@@ -278,13 +254,13 @@ def main():
         print("Изменений не обнаружено. Письмо не отправляется.")
         return
 
-    print("Обнаружены изменения! Обновляем файлы и отправляем уведомление...")
+    print("Обнаружены изменения! Сохраняем файлы и отчет...")
 
     with open(FILE_NEW, "w", encoding="utf-8") as f:
         f.write(current_html)
 
     create_markers_html(current_html, changes)
-    send_email(changes)
+    save_report(changes)
 
 
 if __name__ == "__main__":

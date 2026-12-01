@@ -4,7 +4,6 @@ import re
 from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
-# Основные настройки путей и адресов
 TARGET_URL = "https://vipforum.ru/antifraudrussia"
 BASE_DIR = "soft/AF_parcer"
 FILE_INIT = os.path.join(BASE_DIR, "AntiFraud2026_0.html")
@@ -12,46 +11,32 @@ FILE_NEW = os.path.join(BASE_DIR, "AntiFraud2026_new.html")
 FILE_MARKERS = os.path.join(BASE_DIR, "AntiFraud2026_markers.html")
 FILE_REPORT = os.path.join(BASE_DIR, "report.txt")
 
-# Ссылка через htmlpreview.github.io для рендеринга HTML как веб-страницы в браузере
 REPO_FILE_URL = "https://htmlpreview.github.io/?https://github.com/abbudda-pixel/Launcher_1/blob/main/soft/AF_parcer/AntiFraud2026_markers.html"
 
-# Отслеживаемые разделы сайта
 SECTIONS = ["Дата", "Место проведения", "Программа", "Партнёры", "Спикеры"]
 
-# Пороги сходства по разделам:
-# 1.0 = строгое сравнение (любое изменение цифры/буквы фиксируется)
-# 0.85 = мягкое сравнение для длинных описаний в Программе и Спикерах
 SECTION_THRESHOLDS = {
     "Дата": 1.0,
     "Место проведения": 0.95,
     "Партнёры": 1.0,
-    "Спикеры": 0.85,
-    "Программа": 0.85,
+    "Спикеры": 0.9,
+    "Программа": 0.9,
 }
 
 
 def norm(text):
-    """Нормализует текст: убирает неразрывные пробелы, унифицирует кавычки и тире,
-    убирает пробелы перед знаками препинания и сжимает множественные пробелы.
-    """
     if not text:
         return ""
     text = text.replace("\xa0", " ").replace("\u200b", "")
-    # Единый вид кавычек
     text = re.sub(r"[«»„“”]", '"', text)
-    # Единый вид тире и дефисов
     text = re.sub(r"[–—−]", "-", text)
-    # Сжимаем пробелы и переносы строк
     text = re.sub(r"\s+", " ", text).strip()
-    # Убираем лишние пробелы перед знаками препинания
     text = re.sub(r"\s+([.,:;!?)\]])", r"\1", text)
-    # Убираем лишние пробелы сразу после открывающих скобок
     text = re.sub(r"([(\[])\s+", r"\1", text)
     return text
 
 
 def fetch_html(url):
-    """Загружает страницу через headless Chromium, прокручивает до конца и раскрывает вкладки залов."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
@@ -63,7 +48,6 @@ def fetch_html(url):
         page.goto(url, wait_until="networkidle", timeout=60000)
         page.wait_for_timeout(3000)
 
-        # Плавная прокрутка страницы через JS для срабатывания lazy-load Tilda без кликов по ссылкам
         page.evaluate("""async () => {
             for (let y = 0; y <= document.body.scrollHeight; y += 800) {
                 window.scrollTo(0, y);
@@ -73,8 +57,7 @@ def fetch_html(url):
         }""")
         page.wait_for_timeout(1500)
 
-        # Раскрываем все вкладки залов в программе и возвращаемся на первую вкладку
-        for tab_name in ["Большой зал", "Малый зал", "Лекторий", "Большой зал"]:
+        for tab_name in ["Большой зал", "Малый зал", "Лекторий"]:
             try:
                 loc = page.locator(f"text='{tab_name}'").last
                 if loc.is_visible():
@@ -90,17 +73,15 @@ def fetch_html(url):
 
 
 def extract_sections(html):
-    """Извлекает смысловые блоки по каждому разделу в виде множеств (set)."""
     soup = BeautifulSoup(html, "html.parser")
     data = {sec: set() for sec in SECTIONS}
 
-    # Удаляем скрипты и стили
     for tag in soup(["script", "style", "noscript"]):
         tag.decompose()
 
     lines = [norm(s) for s in soup.stripped_strings if norm(s)]
 
-    # 1. ДАТА (ищем дату в первом экране до блока "Что обсудим")
+    # 1. ДАТА
     date_re = re.compile(
         r"^\d{1,2}(?:\s*-\s*\d{1,2})?\s+[а-яё]+\s+202\d(?:\s*г\.?)?$",
         re.IGNORECASE,
@@ -112,7 +93,7 @@ def extract_sections(html):
             data["Дата"].add(line)
             break
 
-    # 2. МЕСТО ПРОВЕДЕНИЯ (игнорируем пункт верхнего меню, берем основной блок с адресом)
+    # 2. МЕСТО ПРОВЕДЕНИЯ
     for idx, line in enumerate(lines):
         if "Цифровое Деловое Пространство" in line or "ул. Покровка" in line:
             start = max(0, idx - 1)
@@ -124,7 +105,7 @@ def extract_sections(html):
             data["Место проведения"].add(" | ".join(chunk))
             break
 
-    # 3. СПИКЕРЫ (сохраняем статус *приглашен к участию в карточке спикера)
+    # 3. СПИКЕРЫ
     in_speakers = False
     fio_re = re.compile(
         r"^[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+(\s+[А-ЯЁ][а-яё-]+)?$"
@@ -165,7 +146,7 @@ def extract_sections(html):
                 continue
         i += 1
 
-    # 4. ПРОГРАММА (группируем по сессиям, сохраняя смысловые пункты и статус приглашения)
+    # 4. ПРОГРАММА
     in_program = False
     current_session_header = ""
     time_re = re.compile(r"^\d{2}:\d{2}\s*-\s*\d{2}:\d{2}$")
@@ -217,7 +198,7 @@ def extract_sections(html):
                     data["Программа"].add(f"{current_session_header} {line}")
         idx += 1
 
-    # 5. ПАРТНЁРЫ (извлекаем чистое имя файла логотипа или alt-текст без CDN-параметров ресайза)
+    # 5. ПАРТНЁРЫ
     soup_raw = BeautifulSoup(html, "html.parser")
     partner_zone = False
     for el in soup_raw.find_all(["div", "img", "p", "h2", "h3", "strong"]):
@@ -244,23 +225,17 @@ def extract_sections(html):
 
 
 def is_similar(str1, str2, threshold=0.85):
-    """Проверяет сходство двух строк через difflib.SequenceMatcher.
-    Исключение: изменение статуса '*приглашен' всегда считается значимым изменением.
-    """
     inv1 = "*приглашен" in str1.lower()
     inv2 = "*приглашен" in str2.lower()
     if inv1 != inv2:
         return False
 
-    # Убираем префикс сессии [10:00 - 11:30 | ...] для чистого сравнения текста
     s1 = re.sub(r"^\[.*?\]\s*", "", str1).lower()
     s2 = re.sub(r"^\[.*?\]\s*", "", str2).lower()
 
-    # Унифицируем нумерацию списков в начале строки (1) -> 1.)
     s1 = re.sub(r"^(\d+)[).]\s*", r"\1. ", s1)
     s2 = re.sub(r"^(\d+)[).]\s*", r"\1. ", s2)
 
-    # Унифицируем ФИО формата "Фамилия Имя Отчество" -> "Фамилия И.О."
     fio_full_re = re.compile(
         r"\b([а-яё]{2,})\s+([а-яё])[а-яё]+\s+([а-яё])[а-яё]+\b"
     )
@@ -274,7 +249,6 @@ def is_similar(str1, str2, threshold=0.85):
 
 
 def compare_sections(old_data, new_data, default_threshold=0.85):
-    """Сравнивает множества элементов по каждому разделу с индивидуальным порогом сходства."""
     changes = {}
     has_any_changes = False
 
@@ -318,16 +292,12 @@ def compare_sections(old_data, new_data, default_threshold=0.85):
 
 
 def create_markers_html(current_html, changes):
-    """Создает HTML-файл с полупрозрачной красной заливкой поверх всех добавленных или измененных блоков,
-    а также добавляет автономный JS-переключатель вкладок залов для корректной работы локально и в htmlpreview.
-    """
     soup = BeautifulSoup(current_html, "html.parser")
 
     added_items = []
     for section_data in changes.values():
         added_items.extend(section_data["added"])
 
-    # Добавляем стиль полупрозрачной красной заливки поверх стилей Tilda
     style_tag = soup.new_tag("style")
     style_tag.string = """
     .af-diff-highlight {
@@ -336,17 +306,11 @@ def create_markers_html(current_html, changes):
         outline: 3px solid red !important;
         border-radius: 4px !important;
     }
-    .af-tab-active {
-        background-color: #ff0000 !important;
-        color: #ffffff !important;
-        border-color: #ff0000 !important;
-    }
     """
     if soup.head:
         soup.head.append(style_tag)
 
     for item in added_items:
-        # Подсветка логотипов партнеров
         if item.startswith("Логотип ("):
             filename = item.replace("Логотип (", "").rstrip(")")
             for img in soup.find_all("img"):
@@ -360,7 +324,6 @@ def create_markers_html(current_html, changes):
                     ]
             continue
 
-        # Очищаем служебные префиксы [10:00 - 11:30 | ...] и приписку статуса для точного поиска текста в DOM
         clean_item = re.sub(r"^\[.*?\]\s*", "", item)
         clean_item = re.sub(
             r"\s*\(\*приглашен.*?\)$", "", clean_item, flags=re.IGNORECASE
@@ -370,7 +333,6 @@ def create_markers_html(current_html, changes):
         if len(target_phrase) < 4:
             continue
 
-        # Подсвечиваем родительский блок найденного текстового узла
         search_snippet = re.escape(target_phrase[:35])
         for tag in soup.find_all(string=re.compile(search_snippet)):
             parent = tag.find_parent(
@@ -381,105 +343,11 @@ def create_markers_html(current_html, changes):
                     "af-diff-highlight"
                 ]
 
-    # Автономный скрипт переключения вкладок залов (работает в локальном файле и htmlpreview без серверов Tilda)
-    tabs_script = soup.new_tag("script")
-    tabs_script.string = """
-    document.addEventListener("DOMContentLoaded", function() {
-        var hallNames = ["Большой зал", "Малый зал", "Лекторий"];
-        var tabButtons = Array.from(document.querySelectorAll("a, button, div, li, span")).filter(function(el) {
-            if (el.children.length > 0) return false;
-            var txt = (el.textContent || "").trim();
-            return hallNames.indexOf(txt) !== -1;
-        });
-
-        var panelsByHall = {};
-        var allRecords = Array.from(document.querySelectorAll(".t-rec"));
-
-        hallNames.forEach(function(name) {
-            panelsByHall[name] = [];
-        });
-
-        // Привязываем блоки Tilda к залам по характерным сессиям каждого зала
-        var hallSignatures = {
-            "Большой зал": ["Единый контур антифрода", "Опасные технологии и ИИ", "Регулирование: финансовый сектор", "Международный контур"],
-            "Малый зал": ["Демо-день ИЦК", "Цифровая идентичность как точка атаки", "Финансовая ответственность и модель распределения"],
-            "Лекторий": ["Антифрод в телекоме", "Правоохранительный контур антифрода", "Антифрод и общество"]
-        };
-
-        allRecords.forEach(function(rec) {
-            var txt = rec.textContent || "";
-            hallNames.forEach(function(hall) {
-                var matched = hallSignatures[hall].some(function(sig) {
-                    return txt.indexOf(sig) !== -1;
-                });
-                if (matched && panelsByHall[hall].indexOf(rec) === -1) {
-                    panelsByHall[hall].push(rec);
-                }
-            });
-        });
-
-        // Также поддерживаем стандартные контейнеры вкладок Tilda (t395 / t397 / data-tab-rec-ids)
-        document.querySelectorAll("[data-tab-rec-ids]").forEach(function(btn) {
-            var txt = (btn.textContent || "").trim();
-            var ids = (btn.getAttribute("data-tab-rec-ids") || "").split(",");
-            if (hallNames.indexOf(txt) !== -1) {
-                ids.forEach(function(id) {
-                    var el = document.getElementById("rec" + id.trim());
-                    if (el && panelsByHall[txt].indexOf(el) === -1) {
-                        panelsByHall[txt].push(el);
-                    }
-                });
-            }
-        });
-
-        function showHall(selectedHall) {
-            hallNames.forEach(function(hall) {
-                var show = (hall === selectedHall);
-                panelsByHall[hall].forEach(function(el) {
-                    el.style.setProperty("display", show ? "block" : "none", "important");
-                    el.style.setProperty("opacity", show ? "1" : "0", "important");
-                    el.style.setProperty("visibility", show ? "visible" : "hidden", "important");
-                });
-            });
-
-            tabButtons.forEach(function(btn) {
-                var target = btn.closest("a, button, li, [data-tab-rec-ids]") || btn;
-                if ((btn.textContent || "").trim() === selectedHall) {
-                    target.classList.add("af-tab-active");
-                } else {
-                    target.classList.remove("af-tab-active");
-                }
-            });
-        }
-
-        tabButtons.forEach(function(btn) {
-            var clickTarget = btn.closest("a, button, li, [data-tab-rec-ids]") || btn;
-            clickTarget.style.cursor = "pointer";
-            clickTarget.addEventListener("click", function(e) {
-                var hall = (btn.textContent || "").trim();
-                if (hallNames.indexOf(hall) !== -1) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    showHall(hall);
-                }
-            }, true);
-        });
-
-        // По умолчанию показываем Большой зал, если найдены блоки других залов
-        if (panelsByHall["Большой зал"].length > 0) {
-            showHall("Большой зал");
-        }
-    });
-    """
-    if soup.body:
-        soup.body.append(tabs_script)
-
     with open(FILE_MARKERS, "w", encoding="utf-8") as f:
         f.write(str(soup))
 
 
 def save_report(changes):
-    """Сохраняет текстовый отчет для тела письма."""
     lines = ["Обнаружены изменения на сайте АнтиФрод Россия:\n"]
 
     for section in SECTIONS:
@@ -510,11 +378,9 @@ def save_report(changes):
 
 
 def main():
-    # Удаляем старый отчет перед новым запуском
     if os.path.exists(FILE_REPORT):
         os.remove(FILE_REPORT)
 
-    # Определяем эталонный файл для сравнения (при первом запуске AntiFraud2026_0.html, далее AntiFraud2026_new.html)
     base_file = FILE_NEW if os.path.exists(FILE_NEW) else FILE_INIT
     if not os.path.exists(base_file):
         raise FileNotFoundError(f"Не найден базовый файл: {base_file}")
@@ -530,9 +396,7 @@ def main():
     print("База:", {k: len(v) for k, v in old_data.items()})
     print("Сайт:", {k: len(v) for k, v in new_data.items()})
 
-    has_changes, changes = compare_sections(
-        old_data, new_data, default_threshold=0.85
-    )
+    has_changes, changes = compare_sections(old_data, new_data)
 
     if not has_changes:
         print("Изменений не обнаружено. Письмо не отправляется.")
@@ -540,11 +404,9 @@ def main():
 
     print("Обнаружены изменения! Сохраняем файлы и отчет...")
 
-    # Сохраняем актуальную версию страницы для следующих ежедневных проверок
     with open(FILE_NEW, "w", encoding="utf-8") as f:
         f.write(current_html)
 
-    # Генерируем HTML с красной полупрозрачной заливкой и текстовый отчет
     create_markers_html(current_html, changes)
     save_report(changes)
 

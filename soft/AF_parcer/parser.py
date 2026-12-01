@@ -208,6 +208,7 @@ def create_markers_html(current_html, changes):
 
 
 def send_email(changes):
+    import socket
     lines = ["Обнаружены изменения на сайте АнтиФрод Россия:\n"]
 
     for section in SECTIONS:
@@ -237,8 +238,14 @@ def send_email(changes):
     msg["Subject"] = "Обновление АнтиФрод"
     msg.attach(MIMEText(body, "plain", "utf-8"))
 
-    print(f"Подключаемся к {SMTP_SERVER}:{SMTP_PORT} от {EMAIL_FROM}...")
-    with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as server:
+    # Принудительно получаем IPv4-адрес ://gmail.com, чтобы избежать gaierror
+    gmail_ip = socket.gethostbyname("://gmail.com")
+    print(f"Подключаемся к Google SMTP ({gmail_ip}:587)...")
+
+    with smtplib.SMTP("://gmail.com", 587, timeout=30) as server:
+        server.ehlo()
+        server.starttls()
+        server.ehlo()
         server.login(EMAIL_FROM, EMAIL_PASS)
         server.send_message(msg)
     print("Письмо успешно отправлено.")

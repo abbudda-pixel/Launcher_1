@@ -1,7 +1,6 @@
 import os
 import re
 import smtplib
-import difflib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import requests
@@ -19,7 +18,7 @@ MARKERS_PUBLIC_URL = "https://abbudda-pixel.github.io/Launcher_1/soft/AF_parcer/
 EMAIL_TO = "suryanus@yandex.ru"
 EMAIL_FROM = os.environ.get("SMTP_USER")
 EMAIL_PASS = os.environ.get("SMTP_PASS")
-SMTP_SERVER = os.environ.get("SMTP_SERVER", "smtp.yandex.ru")
+SMTP_SERVER = os.environ.get("SMTP_SERVER", "://gmail.com")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", 465))
 
 
@@ -36,44 +35,82 @@ def clean_text(text):
 
 
 def extract_sections(html):
-    """Извлекает структурированные списки элементов по трем разделам."""
+    """Извлекает элементы по границам разделов Спикеры, Программа и Партнёры."""
     soup = BeautifulSoup(html, "html.parser")
     data = {"Спикеры": [], "Программа": [], "Партнёры": []}
 
-    # 1. СПИКЕРЫ (карточки с ФИО и должностью)
-    for card in soup.find_all(["div", "li"], class_=re.compile(r"t-card|t524|t544|t-item")):
-        title = card.find(class_=re.compile(r"t-name|t-card__title"))
-        descr = card.find(class_=re.compile(r"t-descr|t-card__descr"))
-        if title:
-            name = clean_text(title.get_text())
-            role = clean_text(descr.get_text()) if descr else ""
-            # Фильтруем, чтобы не захватить карточки партнеров или программы
-            if len(name.split()) >= 2 and any(w in role.lower() for w in ["директор", "министр", "председатель", "начальник", "президент", "сенатор", "депутат", "руководитель"]):
-                entry = f"{name} — {role}" if role else name
+    # Убираем скрипты и стили для чистого разбора текста
+    for tag in soup(["script", "style", "noscript"]):
+        tag.decompose()
+
+    # Получаем упорядоченный список всех непустых текстовых строк страницы
+    lines = [clean_text(s) for s in soup.stripped_strings if clean_text(s)]
+
+    # 1. СПИКЕРЫ (между заголовком "Спикеры форума 2026" и формой приглашения)
+    in_speakers = False
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if "Спикеры форума 2026" in line:
+            in_speakers = True
+            i += 1
+            continue
+        if in_speakers:
+            if "Получите официальное приглашение" in line or "Программа форума 2026" in line:
+                break
+            # ФИО обычно состоит из 2-3 слов с заглавных букв (например, Мирошников Борис Николаевич)
+            if re.match(r"^[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+(\s+[А-ЯЁ][а-яё]+)?$", line):
+                role = ""
+                if i + 1 < len(lines) and not re.match(r"^[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+", lines[i + 1]):
+                    role = lines[i + 1]
+                    i += 1
+                entry = f"{line} — {role}" if role else line
                 if entry not in data["Спикеры"]:
                     data["Спикеры"].append(entry)
+        i += 1
 
-    # 2. ПРОГРАММА (блоки с таймингом HH:MM - HH:MM)
-    time_pattern = re.compile(r"\b\d{2}:\d{2}\s*[-–—]\s*\d{2}:\d{2}\b")
-    for block in soup.find_all(["div", "tr"]):
-        text = clean_text(block.get_text(" | "))
-        if time_pattern.match(text) and 20 < len(text) < 2500:
-            # Берем только листовые контейнеры сессий, чтобы избежать дублирования родительских div
-            if not block.find(string=time_pattern) or len(block.find_all(string=time_pattern)) == 1:
-                if text not in data["Программа"]:
-                    data["Программа"].append(text)
+    # 2. ПРОГРАММА (между "Программа форума 2026" и "Условия участия")
+    in_program = False
+    current_slot = []
+    time_re = re.compile(r"^\d{2}:\d{2}\s*[-–—]\s*\d{2}:\d{2}$")
 
-    # 3. ПАРТНЁРЫ (поиск по блокам, содержащим заголовки партнеров или alt/ссылки логотипов)
-    for rec in soup.find_all("div", class_=re.compile(r"r\s+t-rec")):
-        rec_text = rec.get_text(" ", strip=True)
-        if "Партнеры форума" in rec_text or "Информационные партнеры" in rec_text:
-            for img in rec.find_all("img"):
-                alt = clean_text(img.get("alt", ""))
-                src = img.get("src", "").split("/")[-1]
-                # Используем alt, если он заполнен, иначе имя файла логотипа
-                partner_id = alt if alt else f"Логотип ({src})"
-                if partner_id and partner_id not in data["Партнёры"]:
-                    data["Партнёры"].append(partner_id)
+    for line in lines:
+        if "Программа форума 2026" in line:
+            in_program = True
+            continue
+        if in_program:
+            if "Условия участия" in line:
+                if current_slot:
+                    data["Программа"].append(" | ".join(current_slot))
+                break
+            if line in ["*В программе возможны изменения", "Большой зал", "Малый зал", "Лекторий"]:
+                continue
+            if time_re.match(line):
+                if current_slot:
+                    slot_text = " | ".join(current_slot)
+                    if slot_text not in data["Программа"]:
+                        data["Программа"].append(slot_text)
+                current_slot = [line]
+            elif current_slot:
+                current_slot.append(line)
+
+    # 3. ПАРТНЁРЫ (собираем подписи и имена файлов логотипов после заголовка "Партнеры форума")
+    soup_raw = BeautifulSoup(html, "html.parser")
+    partner_zone = False
+    for el in soup_raw.find_all(["div", "img", "p", "h2", "h3"]):
+        txt = clean_text(el.get_text()) if el.name != "img" else ""
+        if "Партнеры форума" in txt:
+            partner_zone = True
+        if partner_zone and "Контакты" in txt and len(txt) < 30:
+            break
+        if partner_zone:
+            if el.name == "img":
+                alt = clean_text(el.get("alt", ""))
+                src = el.get("src", "").split("/")[-1]
+                if src and "placeholder" not in src and "watch" not in src:
+                    p_name = alt if alt else f"Логотип ({src})"
+                    if p_name not in data["Партнёры"]:
+                        data["Партнёры"].append(p_name)
 
     return data
 
@@ -101,12 +138,10 @@ def create_markers_html(current_html, changes):
     """Создает HTML-файл с полупрозрачной красной заливкой для всех новых элементов."""
     soup = BeautifulSoup(current_html, "html.parser")
 
-    # Собираем все добавленные фрагменты текста
     added_items = []
     for section_data in changes.values():
         added_items.extend(section_data["added"])
 
-    # Внедряем CSS-стиль для подсветки
     style_tag = soup.new_tag("style")
     style_tag.string = """
     .af-diff-highlight {
@@ -118,23 +153,23 @@ def create_markers_html(current_html, changes):
     if soup.head:
         soup.head.append(style_tag)
 
-    # Подсвечиваем совпадения в DOM
     for item in added_items:
-        # Берем ключевую часть строки (например, ФИО или название сессии до разделителя)
-        key_phrase = item.split("—")[0].split("|")[0].strip()
-        if len(key_phrase) < 5 or key_phrase.startswith("Логотип ("):
-            # Если партнер без alt, ищем по имени файла картинки
-            if key_phrase.startswith("Логотип ("):
-                filename = key_phrase.replace("Логотип (", "").rstrip(")")
-                for img in soup.find_all("img", src=re.compile(re.escape(filename))):
-                    parent = img.find_parent(["div", "a", "li"]) or img
-                    parent["class"] = parent.get("class", []) + ["af-diff-highlight"]
+        if item.startswith("Логотип ("):
+            filename = item.replace("Логотип (", "").rstrip(")")
+            for img in soup.find_all("img", src=re.compile(re.escape(filename))):
+                parent = img.find_parent(["div", "a", "li"]) or img
+                parent["class"] = parent.get("class", []) + ["af-diff-highlight"]
             continue
 
-        for tag in soup.find_all(string=re.compile(re.escape(key_phrase[:40]))):
-            parent = tag.find_parent(["div", "tr", "li", "p"])
-            if parent:
-                parent["class"] = parent.get("class", []) + ["af-diff-highlight"]
+        # Берем уникальную часть текста (ФИО спикера или название сессии из программы)
+        parts = [p.strip() for p in re.split(r"—|\|", item) if len(p.strip()) > 4]
+        target_phrase = parts[1] if (len(parts) > 1 and re.match(r"^\d{2}:\d{2}", parts[0])) else (parts[0] if parts else "")
+
+        if target_phrase:
+            for tag in soup.find_all(string=re.compile(re.escape(target_phrase[:45]))):
+                parent = tag.find_parent(["div", "tr", "li", "p", "span"])
+                if parent:
+                    parent["class"] = parent.get("class", []) + ["af-diff-highlight"]
 
     with open(FILE_MARKERS, "w", encoding="utf-8") as f:
         f.write(str(soup))
@@ -178,7 +213,6 @@ def send_email(changes):
 
 
 def main():
-    # Определяем базовый файл для сравнения
     base_file = FILE_NEW if os.path.exists(FILE_NEW) else FILE_INIT
     if not os.path.exists(base_file):
         raise FileNotFoundError(f"Не найден базовый файл для сравнения: {base_file}")
@@ -191,6 +225,9 @@ def main():
     old_data = extract_sections(old_html)
     new_data = extract_sections(current_html)
 
+    print(f"Найдено элементов в базе: Спикеры={len(old_data['Спикеры'])}, Программа={len(old_data['Программа'])}, Партнёры={len(old_data['Партнёры'])}")
+    print(f"Найдено элементов на сайте: Спикеры={len(new_data['Спикеры'])}, Программа={len(new_data['Программа'])}, Партнёры={len(new_data['Партнёры'])}")
+
     has_changes, changes = compare_sections(old_data, new_data)
 
     if not has_changes:
@@ -199,14 +236,10 @@ def main():
 
     print("Обнаружены изменения! Обновляем файлы и отправляем уведомление...")
 
-    # Сохраняем актуальную версию как AntiFraud2026_new.html для следующих проверок
     with open(FILE_NEW, "w", encoding="utf-8") as f:
         f.write(current_html)
 
-    # Генерируем файл с красной полупрозрачной заливкой
     create_markers_html(current_html, changes)
-
-    # Отправляем отчет на почту
     send_email(changes)
 
 

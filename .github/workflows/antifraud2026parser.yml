@@ -26,20 +26,35 @@ jobs:
           playwright install chromium
 
       - name: Run parser
-        env:
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASS: ${{ secrets.SMTP_PASS }}
-          SMTP_SERVER: ${{ secrets.SMTP_SERVER }}
-          SMTP_PORT: ${{ secrets.SMTP_PORT }}
         run: python soft/AF_parcer/parser.py
 
+      - name: Check if report exists
+        id: check_report
+        run: |
+          if [ -f "soft/AF_parcer/report.txt" ]; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Send email notification
+        if: steps.check_report.outputs.exists == 'true'
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ://gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.SMTP_USER }}
+          password: ${{ secrets.SMTP_PASS }}
+          subject: "Обновление АнтиФрод"
+          to: suryanus@yandex.ru
+          from: ${{ secrets.SMTP_USER }}
+          body: file://soft/AF_parcer/report.txt
+
       - name: Commit and push updated HTML files
+        if: steps.check_report.outputs.exists == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@://github.com"
-          if [ -f "soft/AF_parcer/AntiFraud2026_new.html" ]; then
-            git add soft/AF_parcer/AntiFraud2026_new.html soft/AF_parcer/AntiFraud2026_markers.html
-            git diff --quiet && git diff --staged --quiet || (git commit -m "Обновление слепка АнтиФрод" && git push)
-          else
-            echo "Файлы изменений не созданы (возможно, изменений на сайте нет)"
-          fi
+          git add soft/AF_parcer/AntiFraud2026_new.html soft/AF_parcer/AntiFraud2026_markers.html
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Обновление слепка АнтиФрод" && git push)

@@ -16,8 +16,8 @@ MARKERS_PUBLIC_URL = "https://github.io"
 EMAIL_TO = "suryanus@yandex.ru"
 EMAIL_FROM = (os.environ.get("SMTP_USER") or "").strip()
 EMAIL_PASS = (os.environ.get("SMTP_PASS") or "").strip()
-SMTP_SERVER = (os.environ.get("SMTP_SERVER") or "").strip() or "://gmail.com"
-SMTP_PORT = int((os.environ.get("SMTP_PORT") or "").strip() or 465)
+SMTP_SERVER = "://gmail.com"
+SMTP_PORT = 465
 
 SECTIONS = ["Дата", "Место проведения", "Программа", "Партнёры", "Спикеры"]
 

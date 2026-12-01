@@ -343,6 +343,77 @@ def create_markers_html(current_html, changes):
                     "af-diff-highlight"
                 ]
 
+    # 1. Защита вкладок залов от красной подсветки изменений и синяя подсветка активной вкладки
+    tab_style = soup.new_tag("style")
+    tab_style.string = """
+    .t395__tab, .t397__tab, [data-tab-rec-ids] {
+        background-color: transparent !important;
+        box-shadow: none !important;
+        outline: none !important;
+    }
+    .t395__tab_active, .t397__tab_active, .af-tab-active-blue {
+        border-bottom: 3px solid #1f5bff !important;
+        color: #1f5bff !important;
+        font-weight: 700 !important;
+    }
+    """
+    if soup.head:
+        soup.head.append(tab_style)
+
+    # 2. Автономный JS-переключатель вкладок залов
+    tab_script = soup.new_tag("script")
+    tab_script.string = """
+    document.addEventListener('DOMContentLoaded', function() {
+        const hallNames = ['Большой зал', 'Малый зал', 'Лекторий'];
+        const allElements = Array.from(document.querySelectorAll('a, div, li, button, span'));
+
+        let tabs = Array.from(document.querySelectorAll('.t395__tab, .t397__tab, [data-tab-rec-ids]'));
+        if (tabs.length === 0) {
+            tabs = allElements.filter(el =>
+                el.children.length === 0 && hallNames.includes(el.textContent.trim())
+            );
+        }
+
+        if (tabs.length === 0) return;
+
+        const tabPairs = tabs.map(tab => {
+            const recIdsAttr = tab.getAttribute('data-tab-rec-ids') ||
+                               (tab.closest('[data-tab-rec-ids]') && tab.closest('[data-tab-rec-ids]').getAttribute('data-tab-rec-ids')) || '';
+            const recIds = recIdsAttr.split(',').map(s => s.trim()).filter(Boolean);
+            const blocks = recIds.map(id => document.getElementById('rec' + id)).filter(Boolean);
+            return { tab, blocks };
+        });
+
+        function activateTab(selectedPair) {
+            tabPairs.forEach(pair => {
+                const isSelected = pair === selectedPair;
+                pair.tab.classList.remove('t395__tab_active', 't397__tab_active', 'af-tab-active-blue');
+                if (isSelected) {
+                    pair.tab.classList.add('t395__tab_active', 't397__tab_active', 'af-tab-active-blue');
+                }
+                pair.blocks.forEach(block => {
+                    block.style.setProperty('display', isSelected ? 'block' : 'none', 'important');
+                });
+            });
+        }
+
+        tabPairs.forEach(pair => {
+            pair.tab.style.cursor = 'pointer';
+            pair.tab.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                activateTab(pair);
+            }, true);
+        });
+
+        if (tabPairs.length > 0 && tabPairs.some(p => p.blocks.length > 0)) {
+            activateTab(tabPairs[0]);
+        }
+    });
+    """
+    if soup.body:
+        soup.body.append(tab_script)
+
     with open(FILE_MARKERS, "w", encoding="utf-8") as f:
         f.write(str(soup))
 

@@ -41,15 +41,16 @@ jobs:
         if: steps.check_report.outputs.exists == 'true'
         uses: dawidd6/action-send-mail@v3
         with:
-          server_address: ://gmail.com
+          server_address: smtp.gmail.com
           server_port: 465
           secure: true
-          username: ${{ secrets.SMTP_USER }}
+          username: rationalrelations@gmail.com
           password: ${{ secrets.SMTP_PASS }}
           subject: "Обновление АнтиФрод"
           to: suryanus@yandex.ru
-          from: ${{ secrets.SMTP_USER }}
+          from: rationalrelations@gmail.com
           body: file://soft/AF_parcer/report.txt
+
 
       - name: Commit and push updated HTML files
         if: steps.check_report.outputs.exists == 'true'

@@ -27,13 +27,17 @@ def clean_text(text):
 
 
 def fetch_html(url):
-    """Загружает страницу через Chromium, прокручивает и кликает по всем вкладкам программы."""
+    """Загружает страницу через Chromium с полноценным User-Agent и прокруткой."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page(viewport={"width": 1440, "height": 900})
-        page.goto(url, wait_until="domcontentloaded", timeout=60000)
-        page.wait_for_timeout(2000)
-        for _ in range(12):
+        context = browser.new_context(
+            viewport={"width": 1440, "height": 900},
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        )
+        page = context.new_page()
+        page.goto(url, wait_until="networkidle", timeout=60000)
+        page.wait_for_timeout(3000)
+        for _ in range(15):
             page.mouse.wheel(0, 1500)
             page.wait_for_timeout(300)
         for tab_name in ["Большой зал", "Малый зал", "Лекторий"]:
@@ -45,6 +49,7 @@ def fetch_html(url):
         html = page.content()
         browser.close()
     return html
+
 
 
 def extract_sections(html):

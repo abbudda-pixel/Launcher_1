@@ -3,8 +3,8 @@ import re
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-import requests
 from bs4 import BeautifulSoup
+from playwright.sync_api import sync_playwright
 
 TARGET_URL = "https://vipforum.ru"
 BASE_DIR = "soft/AF_parcer"
@@ -23,11 +23,15 @@ SECTIONS = ["Дата", "Место проведения", "Программа",
 
 
 def fetch_html(url):
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-    resp = requests.get(url, headers=headers, timeout=30)
-    resp.raise_for_status()
-    resp.encoding = "utf-8"
-    return resp.text
+    """Загружает страницу через реальный браузер Chromium с выполнением JS."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        page.goto(url, wait_until="networkidle", timeout=60000)
+        page.wait_for_timeout(3000)
+        html = page.content()
+        browser.close()
+    return html
 
 
 def clean_text(text):
@@ -66,6 +70,7 @@ def extract_sections(html):
 
     # 3. СПИКЕРЫ
     in_speakers = False
+    fio_re = re.compile(r"^[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+(\s+[А-ЯЁ][а-яё-]+)?$")
     i = 0
     while i < len(lines):
         line = lines[i]
@@ -76,9 +81,9 @@ def extract_sections(html):
         if in_speakers:
             if "Получите официальное приглашение" in line or "Программа форума 2026" in line:
                 break
-            if re.match(r"^[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+(\s+[А-ЯЁ][а-яё]+)?$", line):
+            if fio_re.match(line):
                 role = ""
-                if i + 1 < len(lines) and not re.match(r"^[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+", lines[i + 1]):
+                if i + 1 < len(lines) and not fio_re.match(lines[i + 1]):
                     role = lines[i + 1]
                     i += 1
                 entry = f"{line} — {role}" if role else line
@@ -178,7 +183,8 @@ def create_markers_html(current_html, changes):
         parts = [p.strip() for p in re.split(r"—|\|", item) if len(p.strip()) > 4]
         if not parts:
             continue
-        target_phrase = parts if (len(parts) > 1 and re.match(r"^\d{2}:\d{2}", parts)) else parts
+        first_part = parts.pop(0)
+        target_phrase = parts.pop(0) if (parts and re.match(r"^\d{2}:\d{2}", first_part)) else first_part
 
         for tag in soup.find_all(string=re.compile(re.escape(target_phrase[:45]))):
             parent = tag.find_parent(["div", "tr", "li", "p", "span"])

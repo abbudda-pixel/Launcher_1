@@ -11,7 +11,7 @@ FILE_NEW = os.path.join(BASE_DIR, "AntiFraud2026_new.html")
 FILE_MARKERS = os.path.join(BASE_DIR, "AntiFraud2026_markers.html")
 FILE_REPORT = os.path.join(BASE_DIR, "report.txt")
 
-REPO_FILE_URL = "https://htmlpreview.github.io/?https://github.com/abbudda-pixel/Launcher_1/blob/main/soft/AF_parcer/AntiFraud2026_markers.html"
+REPO_FILE_URL = "https://abbudda-pixel.github.io/Launcher_1/soft/AF_parcer/AntiFraud2026_markers.html"
 
 SECTIONS = ["Дата", "Место проведения", "Программа", "Партнёры", "Спикеры"]
 

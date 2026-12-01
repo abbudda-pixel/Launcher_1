@@ -1,4 +1,3 @@
-import difflib
 import os
 import re
 from bs4 import BeautifulSoup
@@ -11,23 +10,18 @@ FILE_INIT = os.path.join(BASE_DIR, "AntiFraud2026_0.html")
 FILE_NEW = os.path.join(BASE_DIR, "AntiFraud2026_new.html")
 FILE_MARKERS = os.path.join(BASE_DIR, "AntiFraud2026_markers.html")
 FILE_REPORT = os.path.join(BASE_DIR, "report.txt")
-REPO_FILE_URL = "https://htmlpreview.github.io/?https://github.com/abbudda-pixel/Launcher_1/blob/main/soft/AF_parcer/AntiFraud2026_markers.html"
+REPO_FILE_URL = "https://github.com/abbudda-pixel/Launcher_1/blob/main/soft/AF_parcer/AntiFraud2026_markers.html"
 
 # Отслеживаемые разделы сайта
 SECTIONS = ["Дата", "Место проведения", "Программа", "Партнёры", "Спикеры"]
 
 
 def norm(text):
-    """Нормализует текст: убирает неразрывные пробелы, унифицирует кавычки и тире, убирает лишние пробелы."""
+    """Нормализует текст: убирает неразрывные пробелы, переносы строк и лишние пробелы."""
     if not text:
         return ""
     text = text.replace("\xa0", " ").replace("\u200b", "")
-    text = re.sub(r"[«»„“”]", '"', text)
-    text = re.sub(r"[–—−]", "-", text)
-    text = re.sub(r"\s+", " ", text).strip()
-    text = re.sub(r"\s+([.,:;!?)\]])", r"\1", text)
-    text = re.sub(r"([(\[])\s+", r"\1", text)
-    return text
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def fetch_html(url):
@@ -97,7 +91,7 @@ def extract_sections(html):
             data["Место проведения"].add(" | ".join(chunk))
             break
 
-    # 3. СПИКЕРЫ (каждый спикер — независимая карточка "ФИО — Должность", сохраняем статус *приглашен к участию)
+    # 3. СПИКЕРЫ (каждый спикер — независимая карточка "ФИО — Должность")
     in_speakers = False
     fio_re = re.compile(r"^[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+(\s+[А-ЯЁ][а-яё-]+)?$")
     i = 0
@@ -110,20 +104,18 @@ def extract_sections(html):
         if in_speakers:
             if "Получите официальное приглашение" in line or "Программа форума" in line:
                 break
+            if line.startswith("*приглашен"):
+                i += 1
+                continue
             if fio_re.match(line):
                 role_parts = []
-                status_note = ""
                 j = i + 1
                 while j < len(lines) and not fio_re.match(lines[j]) and "Получите официальное" not in lines[j]:
-                    if lines[j].lower().startswith("*приглашен"):
-                        status_note = lines[j]
-                    else:
+                    if not lines[j].startswith("*приглашен"):
                         role_parts.append(lines[j])
                     j += 1
                 role = " ".join(role_parts)
                 entry = f"{line} — {role}" if role else line
-                if status_note:
-                    entry = f"{entry} ({status_note})"
                 data["Спикеры"].add(entry)
                 i = j
                 continue
@@ -132,7 +124,7 @@ def extract_sections(html):
     # 4. ПРОГРАММА (группируем по сессиям, но сравниваем каждый смысловой пункт внутри сессии)
     in_program = False
     current_session_header = ""
-    time_re = re.compile(r"^\d{2}:\d{2}\s*-\s*\d{2}:\d{2}$")
+    time_re = re.compile(r"^\d{2}:\d{2}\s*[-–—]\s*\d{2}:\d{2}$")
     noise = {
         "*В программе возможны изменения", "Большой зал", "Малый зал", "Лекторий",
         "Темы к обсуждению:", "Модератор:", "Спикеры:", "Приглашённые спикеры:",
@@ -186,30 +178,7 @@ def extract_sections(html):
     return data
 
 
-def is_similar(str1, str2, threshold=0.85):
-    """Проверяет сходство двух строк (порог 85%). Изменение статуса '*приглашен' не игнорируется."""
-    inv1 = "*приглашен" in str1.lower()
-    inv2 = "*приглашен" in str2.lower()
-    if inv1 != inv2:
-        return False
-
-    s1 = re.sub(r"^\[.*?\]\s*", "", str1).lower()
-    s2 = re.sub(r"^\[.*?\]\s*", "", str2).lower()
-
-    s1 = re.sub(r"^(\d+)[).]\s*", r"\1. ", s1)
-    s2 = re.sub(r"^(\d+)[).]\s*", r"\1. ", s2)
-
-    fio_full_re = re.compile(r"\b([а-яё]{2,})\s+([а-яё])[а-яё]+\s+([а-яё])[а-яё]+\b")
-    s1_short = fio_full_re.sub(r"\1 \2.\3.", s1)
-    s2_short = fio_full_re.sub(r"\1 \2.\3.", s2)
-
-    ratio_raw = difflib.SequenceMatcher(None, s1, s2).ratio()
-    ratio_short = difflib.SequenceMatcher(None, s1_short, s2_short).ratio()
-
-    return max(ratio_raw, ratio_short) >= threshold
-
-
-def compare_sections(old_data, new_data, similarity_threshold=0.85):
+def compare_sections(old_data, new_data):
     """Сравнивает множества элементов по каждому разделу и возвращает списки добавленного и удаленного."""
     changes = {}
     has_any_changes = False
@@ -218,32 +187,12 @@ def compare_sections(old_data, new_data, similarity_threshold=0.85):
         old_set = old_data.get(section, set())
         new_set = new_data.get(section, set())
 
-        raw_added = sorted(list(new_set - old_set))
-        raw_removed = sorted(list(old_set - new_set))
+        added = sorted(list(new_set - old_set))
+        removed = sorted(list(old_set - new_set))
 
-        filtered_added = []
-        matched_removed_indices = set()
-
-        for add_item in raw_added:
-            found_similar = False
-            for idx, rem_item in enumerate(raw_removed):
-                if idx in matched_removed_indices:
-                    continue
-                if is_similar(add_item, rem_item, threshold=similarity_threshold):
-                    matched_removed_indices.add(idx)
-                    found_similar = True
-                    break
-            if not found_similar:
-                filtered_added.append(add_item)
-
-        filtered_removed = [
-            rem_item for idx, rem_item in enumerate(raw_removed)
-            if idx not in matched_removed_indices
-        ]
-
-        if filtered_added or filtered_removed:
+        if added or removed:
             has_any_changes = True
-        changes[section] = {"added": filtered_added, "removed": filtered_removed}
+        changes[section] = {"added": added, "removed": removed}
 
     return has_any_changes, changes
 
@@ -280,9 +229,8 @@ def create_markers_html(current_html, changes):
                     parent["class"] = parent.get("class", []) + ["af-diff-highlight"]
             continue
 
-        # Очищаем служебные префиксы [10:00 - 11:30 | ...] и приписку статуса для точного поиска текста в DOM
+        # Очищаем служебные префиксы [10:00 - 11:30 | ...] для точного поиска текста в DOM
         clean_item = re.sub(r"^\[.*?\]\s*", "", item)
-        clean_item = re.sub(r"\s*\(\*приглашен.*?\)$", "", clean_item, flags=re.IGNORECASE)
         target_phrase = clean_item.split("—")[0].strip()
 
         if len(target_phrase) < 4:
@@ -321,7 +269,7 @@ def save_report(changes):
                 lines.append(f"  - {item}")
         lines.append("")
 
-    lines.append("Файл с визуальной подсветкой изменений прикреплен к этому письму (AntiFraud2026_markers.html), а также доступен для просмотра в браузере по ссылке:")
+    lines.append("Файл с визуальной подсветкой изменений прикреплен к этому письму (AntiFraud2026_markers.html), а также доступен в вашем репозитории:")
     lines.append(REPO_FILE_URL)
 
     with open(FILE_REPORT, "w", encoding="utf-8") as f:
@@ -349,7 +297,7 @@ def main():
     print("База:", {k: len(v) for k, v in old_data.items()})
     print("Сайт:", {k: len(v) for k, v in new_data.items()})
 
-    has_changes, changes = compare_sections(old_data, new_data, similarity_threshold=0.85)
+    has_changes, changes = compare_sections(old_data, new_data)
 
     if not has_changes:
         print("Изменений не обнаружено. Письмо не отправляется.")

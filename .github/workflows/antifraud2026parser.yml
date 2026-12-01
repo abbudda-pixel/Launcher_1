@@ -35,5 +35,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@://github.com"
-          git add soft/AF_parcer/AntiFraud2026_new.html soft/AF_parcer/AntiFraud2026_markers.html
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Обновление слепка АнтиФрод" && git push)
+          if [ -f "soft/AF_parcer/AntiFraud2026_new.html" ]; then
+            git add soft/AF_parcer/AntiFraud2026_new.html soft/AF_parcer/AntiFraud2026_markers.html
+            git diff --quiet && git diff --staged --quiet || (git commit -m "Обновление слепка АнтиФрод" && git push)
+          else
+            echo "Файлы изменений не созданы (возможно, изменений на сайте нет)"
+          fi

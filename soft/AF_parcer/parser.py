@@ -15,11 +15,15 @@ MARKERS_PUBLIC_URL = "https://github.io"
 
 EMAIL_TO = "suryanus@yandex.ru"
 EMAIL_FROM = (os.environ.get("SMTP_USER") or "").strip()
-EMAIL_PASS = (os.environ.get("SMTP_PASS") or "").strip()
+EMAIL_PASS = (os.environ.get("SMTP_PASS") or "").replace(" ", "").strip()
 SMTP_SERVER = "://gmail.com"
 SMTP_PORT = 465
 
 SECTIONS = ["Дата", "Место проведения", "Программа", "Партнёры", "Спикеры"]
+
+
+def clean_text(text):
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def fetch_html(url):
@@ -32,7 +36,6 @@ def fetch_html(url):
         for _ in range(12):
             page.mouse.wheel(0, 1500)
             page.wait_for_timeout(300)
-        # Раскрываем вкладки программы, если они есть
         for tab_name in ["Большой зал", "Малый зал", "Лекторий"]:
             try:
                 page.get_by_text(tab_name, exact=True).first.click(timeout=1500)
@@ -234,7 +237,7 @@ def send_email(changes):
     msg["Subject"] = "Обновление АнтиФрод"
     msg.attach(MIMEText(body, "plain", "utf-8"))
 
-    print(f"Подключаемся к {SMTP_SERVER}:{SMTP_PORT}...")
+    print(f"Подключаемся к {SMTP_SERVER}:{SMTP_PORT} от {EMAIL_FROM}...")
     with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as server:
         server.login(EMAIL_FROM, EMAIL_PASS)
         server.send_message(msg)

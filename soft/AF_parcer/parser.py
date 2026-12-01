@@ -23,23 +23,25 @@ SECTIONS = ["Дата", "Место проведения", "Программа",
 
 
 def fetch_html(url):
-    """Загружает страницу через Chromium и прокручивает до конца для подгрузки всех блоков Tilda."""
+    """Загружает страницу через Chromium, прокручивает и кликает по всем вкладкам программы."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.goto(url, wait_until="domcontentloaded", timeout=60000)
         page.wait_for_timeout(2000)
-        # Плавная прокрутка вниз для срабатывания lazy-load Tilda
         for _ in range(12):
             page.mouse.wheel(0, 1500)
-            page.wait_for_timeout(400)
+            page.wait_for_timeout(300)
+        # Раскрываем вкладки программы, если они есть
+        for tab_name in ["Большой зал", "Малый зал", "Лекторий"]:
+            try:
+                page.get_by_text(tab_name, exact=True).first.click(timeout=1500)
+                page.wait_for_timeout(500)
+            except Exception:
+                pass
         html = page.content()
         browser.close()
     return html
-
-
-def clean_text(text):
-    return re.sub(r"\s+", " ", text).strip()
 
 
 def extract_sections(html):
@@ -62,15 +64,14 @@ def extract_sections(html):
     in_place = False
     place_lines = []
     for line in lines:
-        if "Место" in line and len(line) < 25:
-            # Проверяем, что рядом есть "проведения" или "Цифровое Деловое"
+        low = line.lower()
+        if "место проведения" in low and len(low) < 30:
             in_place = True
             continue
         if in_place:
-            if any(w in line for w in ["Организаторы", "Партнеры форума", "Контакты"]):
+            if any(w in low for w in ["организаторы", "партнеры форума", "контакты"]):
                 break
-            if line != "проведения":
-                place_lines.append(line)
+            place_lines.append(line)
     if place_lines:
         data["Место проведения"].append(" | ".join(place_lines[:4]))
 
@@ -80,12 +81,13 @@ def extract_sections(html):
     i = 0
     while i < len(lines):
         line = lines[i]
-        if "Спикеры форума" in line:
+        low = line.lower()
+        if "спикеры форума" in low:
             in_speakers = True
             i += 1
             continue
         if in_speakers:
-            if "Получите официальное приглашение" in line or "Программа форума" in line:
+            if "получите официальное приглашение" in low or "программа форума" in low:
                 break
             if fio_re.match(line):
                 role = ""
@@ -103,11 +105,12 @@ def extract_sections(html):
     time_re = re.compile(r"^\d{2}:\d{2}\s*[-–—]\s*\d{2}:\d{2}$")
 
     for line in lines:
-        if "Программа форума" in line:
+        low = line.lower()
+        if "программа форума" in low:
             in_program = True
             continue
         if in_program:
-            if "Условия" in line and len(line) < 20:
+            if "условия участия" in low:
                 if current_slot:
                     data["Программа"].append(" | ".join(current_slot))
                 break
@@ -126,10 +129,10 @@ def extract_sections(html):
     soup_raw = BeautifulSoup(html, "html.parser")
     partner_zone = False
     for el in soup_raw.find_all(["div", "img", "p", "h2", "h3", "strong"]):
-        txt = clean_text(el.get_text()) if el.name != "img" else ""
-        if "Партнеры" in txt and len(txt) < 30:
+        txt = clean_text(el.get_text()).lower() if el.name != "img" else ""
+        if "партнеры форума" in txt:
             partner_zone = True
-        if partner_zone and "Контакты" in txt and len(txt) < 30:
+        if partner_zone and "контакты" in txt and len(txt) < 30:
             break
         if partner_zone and el.name == "img":
             alt = clean_text(el.get("alt", ""))

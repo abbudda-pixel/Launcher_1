@@ -3,7 +3,7 @@ import re
 from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
-TARGET_URL = "https://vipforum.ru"
+TARGET_URL = "https://vipforum.ru/antifraudrussia"
 BASE_DIR = "soft/AF_parcer"
 FILE_INIT = os.path.join(BASE_DIR, "AntiFraud2026_0.html")
 FILE_NEW = os.path.join(BASE_DIR, "AntiFraud2026_new.html")
@@ -19,6 +19,7 @@ def clean_text(text):
 
 
 def fetch_html(url):
+    """Загружает строго целевой URL без переходов по ссылкам."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
@@ -27,17 +28,30 @@ def fetch_html(url):
             locale="ru-RU"
         )
         page = context.new_page()
-        page.goto(url, wait_until="domcontentloaded", timeout=60000)
-        page.wait_for_timeout(4000)
-        for _ in range(15):
-            page.mouse.wheel(0, 1500)
-            page.wait_for_timeout(300)
+        page.goto(url, wait_until="networkidle", timeout=60000)
+        page.wait_for_timeout(3000)
+
+        # Прокручиваем через JS без кликов мышью
+        page.evaluate("""async () => {
+            for (let y = 0; y <= document.body.scrollHeight; y += 800) {
+                window.scrollTo(0, y);
+                await new Promise(r => setTimeout(r, 200));
+            }
+            window.scrollTo(0, 0);
+        }""")
+        page.wait_for_timeout(1500)
+
+        # Кликаем только по вкладкам залов внутри программы
         for tab_name in ["Большой зал", "Малый зал", "Лекторий"]:
             try:
-                page.get_by_text(tab_name, exact=True).first.click(timeout=1500)
-                page.wait_for_timeout(500)
+                loc = page.locator(f"text='{tab_name}'").last
+                if loc.is_visible():
+                    loc.click(timeout=1500)
+                    page.wait_for_timeout(400)
             except Exception:
                 pass
+
+        print("Фактический URL страницы:", page.url)
         html = page.content()
         browser.close()
     return html
@@ -52,41 +66,37 @@ def extract_sections(html):
 
     lines = [clean_text(s) for s in soup.stripped_strings if clean_text(s)]
 
-    # 1. ДАТА
+    # 1. ДАТА (ищем дату в первом экране до блока "Что обсудим")
     date_re = re.compile(r"^\d{1,2}\s+[а-яё]+\s+202\d$", re.IGNORECASE)
     for line in lines:
+        if "Что обсудим" in line:
+            break
         if date_re.match(line):
             data["Дата"].append(line)
             break
 
-    # 2. МЕСТО ПРОВЕДЕНИЯ
-    in_place = False
-    place_lines = []
-    for line in lines:
-        low = line.lower()
-        if "место проведения" in low and len(low) < 30:
-            in_place = True
-            continue
-        if in_place:
-            if any(w in low for w in ["организаторы", "партнеры форума", "контакты"]):
-                break
-            place_lines.append(line)
-    if place_lines:
-        data["Место проведения"].append(" | ".join(place_lines[:4]))
+    # 2. МЕСТО ПРОВЕДЕНИЯ (игнорируем пункт верхнего меню, берем блок с адресом)
+    for idx, line in enumerate(lines):
+        if "Цифровое Деловое Пространство" in line or "ул. Покровка" in line:
+            start = max(0, idx - 1)
+            chunk = [l for l in lines[start:idx + 3] if "Место проведения" not in l and "Организаторы" not in l]
+            place_str = " | ".join(chunk)
+            if place_str not in data["Место проведения"]:
+                data["Место проведения"].append(place_str)
+            break
 
-    # 3. СПИКЕРЫ
+    # 3. СПИКЕРЫ (между "Спикеры форума 2026" и "Получите официальное приглашение")
     in_speakers = False
     fio_re = re.compile(r"^[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+(\s+[А-ЯЁ][а-яё-]+)?$")
     i = 0
     while i < len(lines):
         line = lines[i]
-        low = line.lower()
-        if "спикеры форума" in low:
+        if "Спикеры форума" in line:
             in_speakers = True
             i += 1
             continue
         if in_speakers:
-            if "получите официальное приглашение" in low or "программа форума" in low:
+            if "Получите официальное приглашение" in line or "Программа форума" in line:
                 break
             if fio_re.match(line):
                 role = ""
@@ -98,18 +108,17 @@ def extract_sections(html):
                     data["Спикеры"].append(entry)
         i += 1
 
-    # 4. ПРОГРАММА
+    # 4. ПРОГРАММА (между "Программа форума 2026" и "Условия участия")
     in_program = False
     current_slot = []
     time_re = re.compile(r"^\d{2}:\d{2}\s*[-–—]\s*\d{2}:\d{2}$")
 
     for line in lines:
-        low = line.lower()
-        if "программа форума" in low:
+        if "Программа форума" in line:
             in_program = True
             continue
         if in_program:
-            if "условия участия" in low:
+            if "Условия" in line and len(line) < 25:
                 if current_slot:
                     data["Программа"].append(" | ".join(current_slot))
                 break
@@ -124,20 +133,21 @@ def extract_sections(html):
             elif current_slot:
                 current_slot.append(line)
 
-    # 5. ПАРТНЁРЫ
+    # 5. ПАРТНЁРЫ (читаем data-original и src логотипов в блоке партнеров)
     soup_raw = BeautifulSoup(html, "html.parser")
     partner_zone = False
     for el in soup_raw.find_all(["div", "img", "p", "h2", "h3", "strong"]):
-        txt = clean_text(el.get_text()).lower() if el.name != "img" else ""
-        if "партнеры форума" in txt:
+        txt = clean_text(el.get_text()) if el.name != "img" else ""
+        if "Партнеры" in txt and len(txt) < 30:
             partner_zone = True
-        if partner_zone and "контакты" in txt and len(txt) < 30:
+        if partner_zone and "Контакты" in txt and len(txt) < 30:
             break
         if partner_zone and el.name == "img":
+            real_url = el.get("data-original") or el.get("src") or ""
+            filename = real_url.split("/")[-1]
             alt = clean_text(el.get("alt", ""))
-            src = el.get("src", "").split("/")[-1]
-            if src and "placeholder" not in src and "watch" not in src and "empty" not in el.get("src", ""):
-                p_name = alt if alt else f"Логотип ({src})"
+            if filename and "placeholder" not in filename and "watch" not in filename and "empty" not in real_url:
+                p_name = alt if alt else f"Логотип ({filename})"
                 if p_name not in data["Партнёры"]:
                     data["Партнёры"].append(p_name)
 
@@ -183,9 +193,11 @@ def create_markers_html(current_html, changes):
     for item in added_items:
         if item.startswith("Логотип ("):
             filename = item.replace("Логотип (", "").rstrip(")")
-            for img in soup.find_all("img", src=re.compile(re.escape(filename))):
-                parent = img.find_parent(["div", "a", "li"]) or img
-                parent["class"] = parent.get("class", []) + ["af-diff-highlight"]
+            for img in soup.find_all("img"):
+                src_all = (img.get("data-original") or "") + (img.get("src") or "")
+                if filename in src_all:
+                    parent = img.find_parent(["div", "a", "li"]) or img
+                    parent["class"] = parent.get("class", []) + ["af-diff-highlight"]
             continue
 
         parts = [p.strip() for p in re.split(r"—|\|", item) if len(p.strip()) > 4]
@@ -261,7 +273,6 @@ def main():
 
     create_markers_html(current_html, changes)
     save_report(changes)
-
 
 if __name__ == "__main__":
     main()

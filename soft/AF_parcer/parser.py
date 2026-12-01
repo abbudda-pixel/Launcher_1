@@ -176,13 +176,14 @@ def create_markers_html(current_html, changes):
             continue
 
         parts = [p.strip() for p in re.split(r"—|\|", item) if len(p.strip()) > 4]
-        target_phrase = parts if (len(parts) > 1 and re.match(r"^\d{2}:\d{2}", parts)) else (parts if parts else "")
+        if not parts:
+            continue
+        target_phrase = parts if (len(parts) > 1 and re.match(r"^\d{2}:\d{2}", parts)) else parts
 
-        if target_phrase:
-            for tag in soup.find_all(string=re.compile(re.escape(target_phrase[:45]))):
-                parent = tag.find_parent(["div", "tr", "li", "p", "span"])
-                if parent:
-                    parent["class"] = parent.get("class", []) + ["af-diff-highlight"]
+        for tag in soup.find_all(string=re.compile(re.escape(target_phrase[:45]))):
+            parent = tag.find_parent(["div", "tr", "li", "p", "span"])
+            if parent:
+                parent["class"] = parent.get("class", []) + ["af-diff-highlight"]
 
     with open(FILE_MARKERS, "w", encoding="utf-8") as f:
         f.write(str(soup))

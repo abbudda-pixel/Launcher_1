@@ -3,7 +3,7 @@ import re
 from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
-TARGET_URL = "https://vipforum.ru/antifraudrussia"
+TARGET_URL = "https://vipforum.ru"
 BASE_DIR = "soft/AF_parcer"
 FILE_INIT = os.path.join(BASE_DIR, "AntiFraud2026_0.html")
 FILE_NEW = os.path.join(BASE_DIR, "AntiFraud2026_new.html")
@@ -19,7 +19,6 @@ def clean_text(text):
 
 
 def fetch_html(url):
-    """Загружает строго целевой URL без переходов по ссылкам."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
@@ -31,7 +30,6 @@ def fetch_html(url):
         page.goto(url, wait_until="networkidle", timeout=60000)
         page.wait_for_timeout(3000)
 
-        # Прокручиваем через JS без кликов мышью
         page.evaluate("""async () => {
             for (let y = 0; y <= document.body.scrollHeight; y += 800) {
                 window.scrollTo(0, y);
@@ -41,7 +39,6 @@ def fetch_html(url):
         }""")
         page.wait_for_timeout(1500)
 
-        # Кликаем только по вкладкам залов внутри программы
         for tab_name in ["Большой зал", "Малый зал", "Лекторий"]:
             try:
                 loc = page.locator(f"text='{tab_name}'").last
@@ -51,7 +48,6 @@ def fetch_html(url):
             except Exception:
                 pass
 
-        print("Фактический URL страницы:", page.url)
         html = page.content()
         browser.close()
     return html
@@ -66,7 +62,7 @@ def extract_sections(html):
 
     lines = [clean_text(s) for s in soup.stripped_strings if clean_text(s)]
 
-    # 1. ДАТА (ищем дату в первом экране до блока "Что обсудим")
+    # 1. ДАТА
     date_re = re.compile(r"^\d{1,2}\s+[а-яё]+\s+202\d$", re.IGNORECASE)
     for line in lines:
         if "Что обсудим" in line:
@@ -75,7 +71,7 @@ def extract_sections(html):
             data["Дата"].append(line)
             break
 
-    # 2. МЕСТО ПРОВЕДЕНИЯ (игнорируем пункт верхнего меню, берем блок с адресом)
+    # 2. МЕСТО ПРОВЕДЕНИЯ
     for idx, line in enumerate(lines):
         if "Цифровое Деловое Пространство" in line or "ул. Покровка" in line:
             start = max(0, idx - 1)
@@ -85,7 +81,7 @@ def extract_sections(html):
                 data["Место проведения"].append(place_str)
             break
 
-    # 3. СПИКЕРЫ (между "Спикеры форума 2026" и "Получите официальное приглашение")
+    # 3. СПИКЕРЫ
     in_speakers = False
     fio_re = re.compile(r"^[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+(\s+[А-ЯЁ][а-яё-]+)?$")
     i = 0
@@ -108,10 +104,11 @@ def extract_sections(html):
                     data["Спикеры"].append(entry)
         i += 1
 
-    # 4. ПРОГРАММА (между "Программа форума 2026" и "Условия участия")
+    # 4. ПРОГРАММА (построчно с привязкой к текущему таймингу сессии)
     in_program = False
-    current_slot = []
+    current_time = ""
     time_re = re.compile(r"^\d{2}:\d{2}\s*[-–—]\s*\d{2}:\d{2}$")
+    skip_words = {"*В программе возможны изменения", "Большой зал", "Малый зал", "Лекторий", "Темы к обсуждению:", "Модератор:", "Спикеры:", "Приглашённые спикеры:", "-", "•"}
 
     for line in lines:
         if "Программа форума" in line:
@@ -119,21 +116,18 @@ def extract_sections(html):
             continue
         if in_program:
             if "Условия" in line and len(line) < 25:
-                if current_slot:
-                    data["Программа"].append(" | ".join(current_slot))
                 break
-            if line in ["*В программе возможны изменения", "Большой зал", "Малый зал", "Лекторий"]:
+            if line in skip_words:
                 continue
             if time_re.match(line):
-                if current_slot:
-                    slot_text = " | ".join(current_slot)
-                    if slot_text not in data["Программа"]:
-                        data["Программа"].append(slot_text)
-                current_slot = [line]
-            elif current_slot:
-                current_slot.append(line)
+                current_time = line
+                continue
+            if current_time and len(line) > 3:
+                entry = f"[{current_time}] {line}"
+                if entry not in data["Программа"]:
+                    data["Программа"].append(entry)
 
-    # 5. ПАРТНЁРЫ (читаем data-original и src логотипов в блоке партнеров)
+    # 5. ПАРТНЁРЫ
     soup_raw = BeautifulSoup(html, "html.parser")
     partner_zone = False
     for el in soup_raw.find_all(["div", "img", "p", "h2", "h3", "strong"]):
@@ -182,9 +176,10 @@ def create_markers_html(current_html, changes):
     style_tag = soup.new_tag("style")
     style_tag.string = """
     .af-diff-highlight {
-        background-color: rgba(255, 0, 0, 0.25) !important;
-        outline: 2px solid rgba(255, 0, 0, 0.6) !important;
-        border-radius: 4px;
+        background-color: rgba(255, 0, 0, 0.3) !important;
+        box-shadow: inset 0 0 0 2000px rgba(255, 0, 0, 0.25) !important;
+        outline: 3px solid red !important;
+        border-radius: 4px !important;
     }
     """
     if soup.head:
@@ -200,14 +195,17 @@ def create_markers_html(current_html, changes):
                     parent["class"] = parent.get("class", []) + ["af-diff-highlight"]
             continue
 
-        parts = [p.strip() for p in re.split(r"—|\|", item) if len(p.strip()) > 4]
-        if not parts:
-            continue
-        first_part = parts.pop(0)
-        target_phrase = parts.pop(0) if (parts and re.match(r"^\d{2}:\d{2}", first_part)) else first_part
+        # Убираем префикс времени [10:00 - 11:30] или должность после тире, чтобы найти точный фрагмент в HTML
+        clean_item = re.sub(r"^\[.*?\]\s*", "", item)
+        target_phrase = clean_item.split("—").pop(0).strip()
 
-        for tag in soup.find_all(string=re.compile(re.escape(target_phrase[:45]))):
-            parent = tag.find_parent(["div", "tr", "li", "p", "span"])
+        if len(target_phrase) < 4:
+            continue
+
+        # Ищем совпадение по первым 35 символам измененной строки
+        search_snippet = re.escape(target_phrase[:35])
+        for tag in soup.find_all(string=re.compile(search_snippet)):
+            parent = tag.find_parent(["div", "tr", "li", "p", "span", "strong", "b"])
             if parent:
                 parent["class"] = parent.get("class", []) + ["af-diff-highlight"]
 
@@ -273,6 +271,7 @@ def main():
 
     create_markers_html(current_html, changes)
     save_report(changes)
+
 
 if __name__ == "__main__":
     main()

@@ -4,7 +4,6 @@ import re
 from bs4 import BeautifulSoup
 from playwright.sync_api import sync_playwright
 
-# Основные настройки путей и адресов
 TARGET_URL = "https://vipforum.ru/antifraudrussia"
 BASE_DIR = "soft/AF_parcer"
 FILE_INIT = os.path.join(BASE_DIR, "AntiFraud2026_0.html")
@@ -12,15 +11,10 @@ FILE_NEW = os.path.join(BASE_DIR, "AntiFraud2026_new.html")
 FILE_MARKERS = os.path.join(BASE_DIR, "AntiFraud2026_markers.html")
 FILE_REPORT = os.path.join(BASE_DIR, "report.txt")
 
-# Ссылка через htmlpreview.github.io для рендеринга HTML как веб-страницы в браузере
 REPO_FILE_URL = "https://htmlpreview.github.io/?https://github.com/abbudda-pixel/Launcher_1/blob/main/soft/AF_parcer/AntiFraud2026_markers.html"
 
-# Отслеживаемые разделы сайта
 SECTIONS = ["Дата", "Место проведения", "Программа", "Партнёры", "Спикеры"]
 
-# Индивидуальные пороги сходства по разделам:
-# 1.0 = строгое сравнение (любое изменение цифры/буквы фиксируется)
-# 0.85 = фильтр мелких правок для длинных текстов в Программе и Спикерах
 SECTION_THRESHOLDS = {
     "Дата": 1.0,
     "Место проведения": 0.95,
@@ -31,9 +25,6 @@ SECTION_THRESHOLDS = {
 
 
 def norm(text):
-    """Нормализует текст: убирает неразрывные пробелы, унифицирует кавычки и тире,
-    убирает пробелы перед знаками препинания и сжимает множественные пробелы.
-    """
     if not text:
         return ""
     text = text.replace("\xa0", " ").replace("\u200b", "")
@@ -46,7 +37,6 @@ def norm(text):
 
 
 def fetch_html(url):
-    """Загружает страницу через headless Chromium, прокручивает до конца и раскрывает вкладки залов."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(
@@ -83,7 +73,6 @@ def fetch_html(url):
 
 
 def extract_sections(html):
-    """Извлекает смысловые блоки по каждому разделу в виде множеств (set)."""
     soup = BeautifulSoup(html, "html.parser")
     data = {sec: set() for sec in SECTIONS}
 
@@ -92,7 +81,7 @@ def extract_sections(html):
 
     lines = [norm(s) for s in soup.stripped_strings if norm(s)]
 
-    # 1. ДАТА (поддержка одиночной даты и диапазона дат до блока "Что обсудим")
+    # 1. ДАТА
     date_re = re.compile(
         r"^\d{1,2}(?:\s*-\s*\d{1,2})?\s+[а-яё]+\s+202\d(?:\s*г\.?)?$",
         re.IGNORECASE,
@@ -116,10 +105,10 @@ def extract_sections(html):
             data["Место проведения"].add(" | ".join(chunk))
             break
 
-    # 3. СПИКЕРЫ (сохраняем статус *приглашен к участию в карточке спикера)
+    # 3. СПИКЕРЫ
     in_speakers = False
     fio_re = re.compile(
-        r"^[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+)?$"
+        r"^[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+(\s+[А-ЯЁ][а-яё-]+)?$"
     )
     i = 0
     while i < len(lines):
@@ -236,14 +225,10 @@ def extract_sections(html):
 
 
 def is_similar(str1, str2, threshold=0.85):
-    """Проверяет сходство двух строк. Изменение статуса '*приглашен' всегда считается значимым."""
     inv1 = "*приглашен" in str1.lower()
     inv2 = "*приглашен" in str2.lower()
     if inv1 != inv2:
         return False
-
-    if threshold >= 1.0:
-        return str1 == str2
 
     s1 = re.sub(r"^\[.*?\]\s*", "", str1).lower()
     s2 = re.sub(r"^\[.*?\]\s*", "", str2).lower()
@@ -264,7 +249,6 @@ def is_similar(str1, str2, threshold=0.85):
 
 
 def compare_sections(old_data, new_data, default_threshold=0.85):
-    """Сравнивает множества элементов по каждому разделу с индивидуальным порогом сходства."""
     changes = {}
     has_any_changes = False
 
@@ -308,7 +292,6 @@ def compare_sections(old_data, new_data, default_threshold=0.85):
 
 
 def create_markers_html(current_html, changes):
-    """Создает HTML-файл с полупрозрачной красной заливкой поверх добавленных или измененных блоков."""
     soup = BeautifulSoup(current_html, "html.parser")
 
     added_items = []
@@ -365,7 +348,6 @@ def create_markers_html(current_html, changes):
 
 
 def save_report(changes):
-    """Сохраняет текстовый отчет для тела письма."""
     lines = ["Обнаружены изменения на сайте АнтиФрод Россия:\n"]
 
     for section in SECTIONS:

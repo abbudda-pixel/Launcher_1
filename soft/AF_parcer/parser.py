@@ -81,7 +81,11 @@ def extract_sections(html):
     lines = [norm(s) for s in soup.stripped_strings if norm(s)]
 
     # 1. ДАТА (ищем дату в первом экране до блока "Что обсудим")
-    date_re = re.compile(r"^\d{1,2}\s+[а-яё]+\s+202\d$", re.IGNORECASE)
+    # Внутри extract_sections() — поддержка как одиночной даты, так и диапазона дат (например, "10-11 декабря 2026")
+date_re = re.compile(
+    r"^\d{1,2}(?:\s*-\s*\d{1,2})?\s+[а-яё]+\s+202\d(?:\s*г\.?)?$",
+    re.IGNORECASE,
+)
     for line in lines:
         if "Что обсудим" in line:
             break
@@ -209,12 +213,25 @@ def is_similar(str1, str2, threshold=0.85):
     return max(ratio_raw, ratio_short) >= threshold
 
 
-def compare_sections(old_data, new_data, similarity_threshold=0.85):
-    """Сравнивает множества элементов по каждому разделу и возвращает списки добавленного и удаленного."""
+# Пороги сходства по разделам:
+# 1.0 = строгое сравнение (любое изменение цифры/буквы фиксируется)
+# 0.85 = мягкое сравнение для длинных описаний в Программе и Спикерах
+SECTION_THRESHOLDS = {
+    "Дата": 1.0,
+    "Место проведения": 0.95,
+    "Партнёры": 1.0,
+    "Спикеры": 0.85,
+    "Программа": 0.85,
+}
+
+
+def compare_sections(old_data, new_data, default_threshold=0.85):
+    """Сравнивает множества элементов по каждому разделу с индивидуальным порогом сходства."""
     changes = {}
     has_any_changes = False
 
     for section in SECTIONS:
+        threshold = SECTION_THRESHOLDS.get(section, default_threshold)
         old_set = old_data.get(section, set())
         new_set = new_data.get(section, set())
 
@@ -229,7 +246,7 @@ def compare_sections(old_data, new_data, similarity_threshold=0.85):
             for idx, rem_item in enumerate(raw_removed):
                 if idx in matched_removed_indices:
                     continue
-                if is_similar(add_item, rem_item, threshold=similarity_threshold):
+                if is_similar(add_item, rem_item, threshold=threshold):
                     matched_removed_indices.add(idx)
                     found_similar = True
                     break
@@ -237,13 +254,17 @@ def compare_sections(old_data, new_data, similarity_threshold=0.85):
                 filtered_added.append(add_item)
 
         filtered_removed = [
-            rem_item for idx, rem_item in enumerate(raw_removed)
+            rem_item
+            for idx, rem_item in enumerate(raw_removed)
             if idx not in matched_removed_indices
         ]
 
         if filtered_added or filtered_removed:
             has_any_changes = True
-        changes[section] = {"added": filtered_added, "removed": filtered_removed}
+        changes[section] = {
+            "added": filtered_added,
+            "removed": filtered_removed,
+        }
 
     return has_any_changes, changes
 

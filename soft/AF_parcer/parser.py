@@ -14,21 +14,25 @@ FILE_MARKERS = os.path.join(BASE_DIR, "AntiFraud2026_markers.html")
 MARKERS_PUBLIC_URL = "https://github.io"
 
 EMAIL_TO = "suryanus@yandex.ru"
-EMAIL_FROM = os.environ.get("SMTP_USER")
-EMAIL_PASS = os.environ.get("SMTP_PASS")
-SMTP_SERVER = os.environ.get("SMTP_SERVER", "://gmail.com")
-SMTP_PORT = int(os.environ.get("SMTP_PORT", 465))
+EMAIL_FROM = (os.environ.get("SMTP_USER") or "").strip()
+EMAIL_PASS = (os.environ.get("SMTP_PASS") or "").strip()
+SMTP_SERVER = (os.environ.get("SMTP_SERVER") or "").strip() or "://gmail.com"
+SMTP_PORT = int((os.environ.get("SMTP_PORT") or "").strip() or 465)
 
 SECTIONS = ["Дата", "Место проведения", "Программа", "Партнёры", "Спикеры"]
 
 
 def fetch_html(url):
-    """Загружает страницу через реальный браузер Chromium с выполнением JS."""
+    """Загружает страницу через Chromium и прокручивает до конца для подгрузки всех блоков Tilda."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
-        page.goto(url, wait_until="networkidle", timeout=60000)
-        page.wait_for_timeout(3000)
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(2000)
+        # Плавная прокрутка вниз для срабатывания lazy-load Tilda
+        for _ in range(12):
+            page.mouse.wheel(0, 1500)
+            page.wait_for_timeout(400)
         html = page.content()
         browser.close()
     return html
@@ -58,15 +62,17 @@ def extract_sections(html):
     in_place = False
     place_lines = []
     for line in lines:
-        if "Место проведения" in line and len(line) < 25:
+        if "Место" in line and len(line) < 25:
+            # Проверяем, что рядом есть "проведения" или "Цифровое Деловое"
             in_place = True
             continue
         if in_place:
-            if "Организаторы" in line or "Партнеры форума" in line:
+            if any(w in line for w in ["Организаторы", "Партнеры форума", "Контакты"]):
                 break
-            place_lines.append(line)
+            if line != "проведения":
+                place_lines.append(line)
     if place_lines:
-        data["Место проведения"].append(" | ".join(place_lines))
+        data["Место проведения"].append(" | ".join(place_lines[:4]))
 
     # 3. СПИКЕРЫ
     in_speakers = False
@@ -74,12 +80,12 @@ def extract_sections(html):
     i = 0
     while i < len(lines):
         line = lines[i]
-        if "Спикеры форума 2026" in line:
+        if "Спикеры форума" in line:
             in_speakers = True
             i += 1
             continue
         if in_speakers:
-            if "Получите официальное приглашение" in line or "Программа форума 2026" in line:
+            if "Получите официальное приглашение" in line or "Программа форума" in line:
                 break
             if fio_re.match(line):
                 role = ""
@@ -97,11 +103,11 @@ def extract_sections(html):
     time_re = re.compile(r"^\d{2}:\d{2}\s*[-–—]\s*\d{2}:\d{2}$")
 
     for line in lines:
-        if "Программа форума 2026" in line:
+        if "Программа форума" in line:
             in_program = True
             continue
         if in_program:
-            if "Условия участия" in line:
+            if "Условия" in line and len(line) < 20:
                 if current_slot:
                     data["Программа"].append(" | ".join(current_slot))
                 break
@@ -119,16 +125,16 @@ def extract_sections(html):
     # 5. ПАРТНЁРЫ
     soup_raw = BeautifulSoup(html, "html.parser")
     partner_zone = False
-    for el in soup_raw.find_all(["div", "img", "p", "h2", "h3"]):
+    for el in soup_raw.find_all(["div", "img", "p", "h2", "h3", "strong"]):
         txt = clean_text(el.get_text()) if el.name != "img" else ""
-        if "Партнеры форума" in txt:
+        if "Партнеры" in txt and len(txt) < 30:
             partner_zone = True
         if partner_zone and "Контакты" in txt and len(txt) < 30:
             break
         if partner_zone and el.name == "img":
             alt = clean_text(el.get("alt", ""))
             src = el.get("src", "").split("/")[-1]
-            if src and "placeholder" not in src and "watch" not in src:
+            if src and "placeholder" not in src and "watch" not in src and "empty" not in el.get("src", ""):
                 p_name = alt if alt else f"Логотип ({src})"
                 if p_name not in data["Партнёры"]:
                     data["Партнёры"].append(p_name)
@@ -225,6 +231,7 @@ def send_email(changes):
     msg["Subject"] = "Обновление АнтиФрод"
     msg.attach(MIMEText(body, "plain", "utf-8"))
 
+    print(f"Подключаемся к {SMTP_SERVER}:{SMTP_PORT}...")
     with smtplib.SMTP_SSL(SMTP_SERVER, SMTP_PORT) as server:
         server.login(EMAIL_FROM, EMAIL_PASS)
         server.send_message(msg)

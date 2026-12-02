@@ -26,7 +26,7 @@ h1{font-size:32px;margin:10px 0 18px}
 .col iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:#fff}
 @media(max-width:800px){.heads,.cols{grid-template-columns:1fr}}
 </style></head><body><div class="wrap">
-<div class="kicker">Демо · Портфолио проекта · v6</div>
+<div class="kicker">Демо · Портфолио проекта</div>
 <h1>Трекер обновлений сайта (API-парсер)</h1><div class="line"></div>
 
 <div class="card"><h2>Описание</h2>
@@ -112,7 +112,7 @@ function init(){
     if(lock)return;
     const an=e.target.closest('a[href^="#"]');
     if(an&&an.getAttribute('href').length>1){
-     e.preventDefault();e.stopPropagation();$('status').textContent='Переход к разделу: '+an.getAttribute('href');goAnchor(an.getAttribute('href').slice(1),d);return;
+     e.preventDefault();e.stopPropagation();goAnchor(an.getAttribute('href').slice(1),d);return;
     }
     let el=e.target.closest(SEL);while(el&&!vis(el))el=el.parentElement&&el.parentElement.closest(SEL);if(!el)return;
     const t=findTwin(el,d,o);if(!t||t===el)return;

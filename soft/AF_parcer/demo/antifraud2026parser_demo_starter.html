@@ -1,1 +1,82 @@
-<a href="demo_tracker.html" target="_blank" rel="noopener noreferrer">Трекер обновлений сайта (API-парсер)</a>
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Трекер обновлений сайта (API-парсер)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1e2a6b;color:#fff;font-family:Inter,"Segoe UI",Arial,sans-serif;min-height:100vh}
+.wrap{max-width:1375px;margin:0 auto;padding:32px 24px 48px}
+.kicker{color:#4cc2ff;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+h1{font-size:32px;margin:10px 0 18px}
+.line{border-top:1px solid #3a4796;margin-bottom:28px}
+.card{background:#25337f;border:1px solid #3d4aa0;border-radius:12px;padding:22px 26px}
+.card h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#aab4ee;margin:0 0 12px}
+.card p{margin:0 0 10px;line-height:1.55;color:#dfe4ff}
+.card ul{margin:0;padding-left:20px;line-height:1.6;color:#dfe4ff}
+.card b{color:#ffc247}
+.start{display:block;width:100%;margin:26px 0;padding:24px;font-size:28px;font-weight:700;color:#fff;background:linear-gradient(135deg,#3b5bff,#7a3bff);border:0;border-radius:14px;cursor:pointer;box-shadow:0 8px 28px #0006;transition:.15s}
+.start:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.start:disabled{opacity:.6;cursor:wait}
+#status{text-align:center;color:#aab4ee;margin:-10px 0 16px;min-height:20px}
+.split{display:none;grid-template-columns:1fr 1fr;gap:16px}
+.pane{background:#25337f;border:1px solid #3d4aa0;border-radius:12px;overflow:hidden}
+.pane h3{margin:0;padding:10px 16px;font-size:13px;color:#aab4ee;border-bottom:1px solid #3d4aa0}
+.pane iframe{width:100%;height:80vh;border:0;background:#fff;display:block}
+@media(max-width:800px){.split{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<div class="kicker">Демо · Портфолио проекта</div>
+<h1>Трекер обновлений сайта (API-парсер)</h1><div class="line"></div>
+
+<div class="card"><h2>Описание</h2>
+<p>Автоматический API-парсер, который <b>каждый рабочий день в 18:00</b> заходит на страницу <a style="color:#4cc2ff" href="https://vipforum.ru/antifraudrussia" target="_blank">vipforum.ru/antifraudrussia</a> и отслеживает изменения в разделах <b>«Программа»</b>, <b>«Партнёры»</b> и <b>«Спикеры»</b>.</p>
+<ul>
+<li>Сравнивает текущее состояние сайта с эталоном (<code>AntiFraud2026_0.html</code>), а затем — с последней сохранённой версией.</li>
+<li>Формирует отчёт по каждому разделу: списки «Добавлено» и «Убрано».</li>
+<li>Сохраняет актуальный снимок в <code>AntiFraud2026_new.html</code> — со следующего дня сравнение идёт с ним.</li>
+<li>Создаёт <code>AntiFraud2026_markers.html</code>, где все изменения подсвечены полупрозрачной красной заливкой.</li>
+<li>Отправляет письмо с темой «Обновление АнтиФрод» на почту и ссылкой на файл с маркерами. <b>Если изменений нет — письмо не отправляется.</b></li>
+</ul></div>
+
+<button class="start" id="start">Старт</button><div id="status"></div>
+
+<div class="split" id="split">
+<div class="pane"><h3 id="lt"></h3><iframe id="L" scrolling="no"></iframe></div>
+<div class="pane"><h3>Изменения выделены (markers)</h3><iframe id="R" scrolling="no"></iframe></div>
+</div></div>
+<script>
+const B='https://abbudda-pixel.github.io/Launcher_1/soft/AF_parcer/';
+const F={base:B+'AntiFraud2026_0.html',nw:B+'AntiFraud2026_new.html',mk:B+'AntiFraud2026_markers.html'};
+const $=id=>document.getElementById(id);
+const norm=t=>t.replace(/\s+/g,' ').trim();
+async function txt(u){const r=await fetch(u+'?t='+Date.now());if(!r.ok)throw new Error(r.status);return norm(await r.text())}
+$('start').onclick=async()=>{
+ const b=$('start'),s=$('status');b.disabled=true;s.textContent='Проверяю результат парсера…';
+ let changed=false;
+ try{const[a,n]=await Promise.all([txt(F.base),txt(F.nw)]);changed=a!==n}catch(e){s.textContent='Не удалось получить файлы (проверьте, что демо лежит на abbudda-pixel.github.io).';b.disabled=false;return}
+ $('lt').textContent=changed?'Новая версия сайта (new)':'Исходная версия (0) — изменений нет';
+ s.textContent=changed?'Найдены изменения: слева новая версия, справа — с маркерами.':'Изменений нет: слева исходная версия, справа — маркеры.';
+ $('split').style.display='grid';
+ let loaded=0;
+ $('L').onload=$('R').onload=()=>{if(++loaded>=2)bindSync()};
+ $('L').src=changed?F.nw:F.base;$('R').src=F.mk;b.disabled=false;
+};
+const SEL='[role=tab],.tab,.tabs button,.hall,[class*=hall],[class*=zal],[class*=tab],[data-hall],[data-tab],nav button,button';
+let lock=false;
+function items(d){return[...d.querySelectorAll(SEL)]}
+function fit(f){try{const d=f.contentDocument;f.style.height=Math.max(d.documentElement.scrollHeight,600)+'px'}catch(e){}}
+function bindSync(){
+ const pairs=[[$('L'),$('R')],[$('R'),$('L')]];
+ pairs.forEach(([src,dst])=>{
+  try{
+   const d=src.contentDocument,o=dst.contentDocument;
+   d.addEventListener('click',e=>{
+    if(lock)return;
+    const el=e.target.closest(SEL);if(!el)return;
+    const i=items(d).indexOf(el);if(i<0)return;
+    const t=items(o)[i];if(!t)return;
+    lock=true;t.click();setTimeout(()=>{lock=false;fit($('L'));fit($('R'))},50);
+   },true);
+  }catch(e){$('status').textContent='Синхронизация недоступна: файлы должны быть на одном домене.'}
+ });
+ setTimeout(()=>{fit($('L'));fit($('R'))},300);
+}
+</script></body></html>

@@ -63,20 +63,46 @@ $('start').onclick=async()=>{
  $('scroller').scrollTop=0;
  let loaded=0;
  $('L').onload=$('R').onload=()=>{if(++loaded>=2)init()};
- [$('L'),$('R')].forEach(f=>{f.style.width=VW+'px';f.style.height='3000px'});
+ [$('L'),$('R')].forEach(f=>{f.style.width=VW+'px';f.style.height='3000px';curH=3000});
  $('L').src=changed?F.nw:F.base;$('R').src=F.mk;b.disabled=false;
 };
-const SEL='[role=tab],.tab,.tabs button,.hall,[class*=hall],[class*=zal],[class*=tab],[data-hall],[data-tab],nav button,button';
+const SEL='a,button,[role=tab],[onclick],[class*=tab],[class*=hall],[class*=zal],[class*=menu] li,[class*=nav] li,[data-hall],[data-tab],[data-target]';
 let lock=false;
-const items=d=>[...d.querySelectorAll(SEL)];
-function docH(f){const d=f.contentDocument;return Math.max(d.documentElement.scrollHeight,d.body?d.body.scrollHeight:0)}
+const lbl=e=>(e.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
+const vis=e=>{try{const r=e.getBoundingClientRect(),cs=e.ownerDocument.defaultView.getComputedStyle(e);return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&cs.display!=='none'}catch(x){return false}};
+const vlist=d=>[...d.querySelectorAll(SEL)].filter(vis);
+function sameList(d,key){return vlist(d).filter(x=>lbl(x)===key)}
+function findTwin(el,d,o){
+ const key=lbl(el),mine=sameList(d,key),k=mine.indexOf(el);
+ if(key&&k>=0){const c=sameList(o,key);if(c[k])return c[k]}
+ const all=vlist(d),i=all.indexOf(el);
+ return i>=0?vlist(o)[i]:null;
+}
+function fire(t){
+ const w=t.ownerDocument.defaultView;
+ ['mousedown','mouseup','click'].forEach(n=>t.dispatchEvent(new w.MouseEvent(n,{bubbles:true,cancelable:true,view:w})));
+}
+function contentH(f){
+ const d=f.contentDocument,w=d.defaultView;let m=Math.max(d.documentElement.scrollHeight,d.body?d.body.scrollHeight:0);
+ d.querySelectorAll('body *').forEach(el=>{const r=el.getBoundingClientRect();if(r.height>0&&r.height<20000)m=Math.max(m,r.bottom+w.scrollY)});
+ return Math.ceil(m);
+}
+let curH=3000;
 function layout(){
  const w=$('cL').clientWidth,k=w/VW;
- let hs=[];
- [$('L'),$('R')].forEach(f=>{try{f.style.height='10px';hs.push(docH(f))}catch(e){hs.push(1000)}});
- const H=Math.max(...hs);
- [$('L'),$('R')].forEach(f=>{f.style.height=H+'px';f.style.transform='scale('+k+')'});
- [$('cL'),$('cR')].forEach(c=>c.style.height=(H*k)+'px');
+ let need=curH;
+ [$('L'),$('R')].forEach(f=>{try{need=Math.max(need,Math.min(contentH(f),30000))}catch(e){}});
+ if(need>curH+4){curH=need;[$('L'),$('R')].forEach(f=>f.style.height=curH+'px')}
+ [$('L'),$('R')].forEach(f=>f.style.transform='scale('+k+')');
+ [$('cL'),$('cR')].forEach(c=>c.style.height=(curH*k)+'px');
+}
+function goAnchor(id,d){
+ const find=x=>x.getElementById(id)||x.querySelector('a[name="'+CSS.escape(id)+'"]');
+ const t=find(d)||find($('L').contentDocument)||find($('R').contentDocument);
+ if(!t)return;
+ const dd=t.ownerDocument,w=dd.defaultView,k=$('cL').clientWidth/VW;
+ const y=t.getBoundingClientRect().top+w.scrollY;
+ $('scroller').scrollTo({top:Math.max(0,y*k-4),behavior:'smooth'});
 }
 function init(){
  [[$('L'),$('R')],[$('R'),$('L')]].forEach(([src,dst])=>{
@@ -84,16 +110,20 @@ function init(){
    const d=src.contentDocument,o=dst.contentDocument;
    d.addEventListener('click',e=>{
     if(lock)return;
-    const el=e.target.closest(SEL);if(!el)return;
-    const i=items(d).indexOf(el);if(i<0)return;
-    const t=items(o)[i];if(!t)return;
-    lock=true;t.click();
-    setTimeout(()=>{lock=false;layout()},80);setTimeout(layout,400);
+    const an=e.target.closest('a[href^="#"]');
+    if(an&&an.getAttribute('href').length>1){
+     e.preventDefault();e.stopPropagation();goAnchor(an.getAttribute('href').slice(1),d);return;
+    }
+    let el=e.target.closest(SEL);while(el&&!vis(el))el=el.parentElement&&el.parentElement.closest(SEL);if(!el)return;
+    const t=findTwin(el,d,o);if(!t||t===el)return;
+    lock=true;
+    try{fire(t)}finally{setTimeout(()=>{lock=false},300)}
+    setTimeout(()=>{try{const h=d.defaultView.location.hash;if(h&&o.defaultView.location.hash!==h)o.defaultView.location.hash=h}catch(x){}},120);
+    setTimeout(layout,80);setTimeout(layout,400);setTimeout(layout,1200);
    },true);
-   if(window.ResizeObserver)new ResizeObserver(()=>{if(!lock)layout()}).observe(d.documentElement);
   }catch(e){$('status').textContent='Синхронизация недоступна: файлы должны быть на одном домене.'}
  });
- layout();setTimeout(layout,300);setTimeout(layout,1000);
+ layout();[300,1000,2500,5000].forEach(t=>setTimeout(layout,t));
 }
 window.addEventListener('resize',()=>{if($('scroller').style.display==='block')layout()});
 </script></body></html>

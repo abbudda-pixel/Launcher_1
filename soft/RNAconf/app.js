@@ -1,5 +1,4 @@
 (function() {
-  let removeBackgroundFn = null;
   let originalImg = null;
   let cutoutCanvas = null;
   let customBgImg = null;
@@ -34,103 +33,148 @@
     statusText.textContent = text;
   }
 
-  async function initAI() {
-    try {
-      setStatus("loading", "Подключение модуля удаления фона...");
-      const mod = await import("https://esm.sh");
-      removeBackgroundFn = mod.removeBackground || mod.default;
-      setStatus("ready", "Модель ИИ готова к работе");
-    } catch (e) {
-      console.warn("CDN ИИ недоступен, включён режим ручной обрезки:", e);
-      setStatus("ready", "Готов к работе (режим без авто-вырезки фона)");
-    }
-  }
-
   function blobToImage(blob) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(blob);
       const img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        resolve(img);
-      };
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
       img.onerror = () => reject(new Error("Ошибка чтения изображения"));
       img.src = url;
     });
   }
 
-  async function loadImageAnyWay(inputUrl, isExternal) {
+  async function loadImageSmart(inputUrl, isExternal) {
     if (!isExternal) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error("Не удалось прочитать файл"));
+        img.onerror = () => reject(new Error("Не удалось открыть выбранный файл"));
         img.src = inputUrl;
       });
     }
 
-    const candidates = [
+    const cleanUrl = inputUrl.replace(/^https?:\/\//i, "");
+    const gateways = [
       inputUrl,
+      "https://wsrv.nl" + encodeURIComponent(cleanUrl) + "&output=png",
       "https://allorigins.win" + encodeURIComponent(inputUrl),
-      "https://codetabs.com" + encodeURIComponent(inputUrl),
-      "https://corsproxy.io?" + encodeURIComponent(inputUrl)
+      "https://codetabs.com" + encodeURIComponent(inputUrl)
     ];
 
-    for (let i = 0; i < candidates.length; i++) {
+    for (let i = 0; i < gateways.length; i++) {
       try {
-        const resp = await fetch(candidates[i]);
+        const resp = await fetch(gateways[i]);
         if (!resp.ok) continue;
         const blob = await resp.blob();
-        if (!blob.type.startsWith("image/") && blob.size < 500) continue;
+        if (blob.size < 400) continue;
         return await blobToImage(blob);
       } catch (e) {
-        // пробуем следующий канал
+        // пробуем следующий шлюз
       }
     }
-    throw new Error("Сайт-источник запрещает скачивание по ссылке. Сохраните фото на компьютер и загрузите файлом.");
+    throw new Error("Сайт-источник заблокировал прямую ссылку. Сохраните фото на диск и выберите файлом.");
   }
 
-  async function buildCutout(img) {
+  // Автономная сегментация портрета (работает без интернета и внешних серверов)
+  function autoCutoutPortrait(img) {
     const w = img.naturalWidth;
     const h = img.naturalHeight;
-    const resCanvas = document.createElement("canvas");
-    resCanvas.width = w;
-    resCanvas.height = h;
-    const rCtx = resCanvas.getContext("2d");
+    const srcCanvas = document.createElement("canvas");
+    srcCanvas.width = w;
+    srcCanvas.height = h;
+    const sCtx = srcCanvas.getContext("2d");
+    sCtx.drawImage(img, 0, 0);
 
-    if (removeBackgroundFn) {
-      try {
-        setStatus("loading", "Нейросеть удаляет фон (при первом запуске ~10 сек)...");
-        const tempCanvas = document.createElement("canvas");
-        tempCanvas.width = w;
-        tempCanvas.height = h;
-        tempCanvas.getContext("2d").drawImage(img, 0, 0);
-        const srcBlob = await new Promise((res) => tempCanvas.toBlob(res, "image/png"));
-        const outBlob = await removeBackgroundFn(srcBlob);
-        const cutoutImg = await blobToImage(outBlob);
-        const blurPx = parseInt(controls.feather.value, 10);
-        if (blurPx > 0) rCtx.filter = "blur(" + blurPx + "px)";
-        rCtx.drawImage(cutoutImg, 0, 0, w, h);
-        rCtx.filter = "none";
-        return resCanvas;
-      } catch (err) {
-        console.warn("Сбой авто-вырезки, оставляем оригинал:", err);
+    const imgData = sCtx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+
+    // Если картинка уже с прозрачным фоном (PNG), оставляем как есть
+    let hasAlpha = false;
+    for (let i = 3; i < data.length; i += 16) {
+      if (data[i] < 240) { hasAlpha = true; break; }
+    }
+    if (hasAlpha) return srcCanvas;
+
+    // Определяем базовый цвет фона по левому верхнему и правому верхнему углам
+    function getPixel(x, y) {
+      const idx = (y * w + x) * 4;
+      return [data[idx], data[idx + 1], data[idx + 2]];
+    }
+
+    const c1 = getPixel(2, 2);
+    const c2 = getPixel(w - 3, 2);
+    const c3 = getPixel(Math.floor(w / 2), 2);
+    const bgR = (c1[0] + c2[0] + c3[0]) / 3;
+    const bgG = (c1[1] + c2[1] + c3[1]) / 3;
+    const bgB = (c1[2] + c2[2] + c3[2]) / 3;
+
+    // Чувствительность вырезки (зависит от ползунка "Мягкость края вырезки", по умолчанию ~38)
+    const sliderVal = parseInt(controls.feather.value, 10);
+    const tolerance = 28 + sliderVal * 5;
+    const softBand = 16;
+
+    const visited = new Uint8Array(w * h);
+    const alphaMask = new Float32Array(w * h);
+    alphaMask.fill(1.0);
+
+    function colorDist(idx) {
+      const dr = data[idx] - bgR;
+      const dg = data[idx + 1] - bgG;
+      const db = data[idx + 2] - bgB;
+      return Math.sqrt(dr * dr + dg * dg + db * db);
+    }
+
+    // Обход фона от границ (верхний, левый и правый края), чтобы не задеть светлые глаза/рубашку внутри силуэта
+    const stack = [];
+    for (let x = 0; x < w; x++) {
+      stack.push(x); // верхний край
+    }
+    for (let y = 0; y < Math.floor(h * 0.85); y++) {
+      stack.push(y * w); // левый край
+      stack.push(y * w + (w - 1)); // правый край
+    }
+
+    while (stack.length > 0) {
+      const pos = stack.pop();
+      if (visited[pos]) continue;
+      visited[pos] = 1;
+
+      const idx = pos * 4;
+      const dist = colorDist(idx);
+
+      if (dist <= tolerance + softBand) {
+        if (dist <= tolerance) {
+          alphaMask[pos] = 0;
+        } else {
+          alphaMask[pos] = (dist - tolerance) / softBand;
+        }
+
+        const x = pos % w;
+        const y = (pos - x) / w;
+        if (x > 0 && !visited[pos - 1]) stack.push(pos - 1);
+        if (x < w - 1 && !visited[pos + 1]) stack.push(pos + 1);
+        if (y > 0 && !visited[pos - w]) stack.push(pos - w);
+        if (y < h - 1 && !visited[pos + w]) stack.push(pos + w);
       }
     }
 
-    rCtx.drawImage(img, 0, 0, w, h);
-    return resCanvas;
+    for (let i = 0; i < w * h; i++) {
+      data[i * 4 + 3] = Math.round(data[i * 4 + 3] * alphaMask[i]);
+    }
+
+    sCtx.putImageData(imgData, 0, 0);
+    return srcCanvas;
   }
 
   async function processPortrait(src, isUrl) {
     try {
-      setStatus("loading", "Загрузка фото...");
-      originalImg = await loadImageAnyWay(src, isUrl);
-      cutoutCanvas = await buildCutout(originalImg);
+      setStatus("loading", "Загрузка и вырезка портрета...");
+      originalImg = await loadImageSmart(src, isUrl);
+      cutoutCanvas = autoCutoutPortrait(originalImg);
       placeholder.style.display = "none";
       canvas.style.display = "block";
       render();
-      setStatus("ready", removeBackgroundFn ? "Фон удалён, портрет готов" : "Фото загружено (отрегулируйте масштаб)");
+      setStatus("ready", "Портрет вырезан и вписан в круг");
     } catch (err) {
       setStatus("error", err.message);
     }
@@ -154,11 +198,13 @@
       ctx.fillRect(0, 0, W, H);
     }
 
+    // Круг строго по центру холста
     const circleRatio = parseInt(controls.circleSize.value, 10) / 100;
     const radius = (W * circleRatio) / 2;
     const cx = W / 2;
-    const cy = H - radius - 20;
+    const cy = H / 2;
 
+    // 1. Фон внутри круга
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -182,6 +228,7 @@
 
     if (!cutoutCanvas) return;
 
+    // 2. Портрет поверх круга
     const scale = parseInt(controls.scale.value, 10) / 100;
     const offX = parseInt(controls.offsetX.value, 10);
     const offY = parseInt(controls.offsetY.value, 10);
@@ -194,16 +241,19 @@
     ctx.save();
     ctx.beginPath();
     if (controls.popOut.checked) {
+      // Верх открыт (голова выходит за верхний край круга), низ строго обрезан по окружности
       ctx.moveTo(0, 0);
       ctx.lineTo(W, 0);
       ctx.lineTo(W, cy);
       ctx.arc(cx, cy, radius, 0, Math.PI, false);
       ctx.lineTo(0, cy);
     } else {
+      // Вся фотография обрезается строго внутри круга
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     }
     ctx.closePath();
     ctx.clip();
+
     ctx.drawImage(cutoutCanvas, drawX, drawY, drawW, drawH);
     ctx.restore();
   }
@@ -212,12 +262,11 @@
   controls.offsetX.addEventListener("input", () => { labels.offsetX.textContent = controls.offsetX.value + " px"; render(); });
   controls.offsetY.addEventListener("input", () => { labels.offsetY.textContent = controls.offsetY.value + " px"; render(); });
   controls.circleSize.addEventListener("input", () => { labels.circleSize.textContent = controls.circleSize.value + "%"; render(); });
-  controls.feather.addEventListener("input", async () => {
+  controls.feather.addEventListener("input", () => {
     labels.feather.textContent = controls.feather.value + " px";
     if (originalImg) {
-      cutoutCanvas = await buildCutout(originalImg);
+      cutoutCanvas = autoCutoutPortrait(originalImg);
       render();
-      setStatus("ready", "Готово");
     }
   });
   controls.popOut.addEventListener("change", render);
@@ -241,7 +290,7 @@
     if (!url) return;
     try {
       setStatus("loading", "Загрузка фона...");
-      customBgImg = await loadImageAnyWay(url, true);
+      customBgImg = await loadImageSmart(url, true);
       render();
       setStatus("ready", "Фон обновлён");
     } catch (err) {
@@ -254,7 +303,7 @@
     if (!file) return;
     const reader = new FileReader();
     reader.onload = async (ev) => {
-      customBgImg = await loadImageAnyWay(ev.target.result, false);
+      customBgImg = await loadImageSmart(ev.target.result, false);
       render();
     };
     reader.readAsDataURL(file);
@@ -271,11 +320,11 @@
   tabResult.addEventListener("click", () => { viewMode = "result"; tabResult.classList.add("active"); tabOriginal.classList.remove("active"); render(); });
   tabOriginal.addEventListener("click", () => { viewMode = "original"; tabOriginal.classList.add("active"); tabResult.classList.remove("active"); render(); });
 
-  document.getElementById("reprocessBtn").addEventListener("click", async () => {
+  document.getElementById("reprocessBtn").addEventListener("click", () => {
     if (!originalImg) return;
-    cutoutCanvas = await buildCutout(originalImg);
+    cutoutCanvas = autoCutoutPortrait(originalImg);
     render();
-    setStatus("ready", "Пересчёт выполнен");
+    setStatus("ready", "Пересчёт вырезки выполнен");
   });
 
   function downloadCanvas(format) {
@@ -302,5 +351,5 @@
   document.getElementById("downloadPngBtn").addEventListener("click", () => downloadCanvas("png"));
   document.getElementById("downloadJpgBtn").addEventListener("click", () => downloadCanvas("jpeg"));
 
-  initAI();
+  setStatus("ready", "Готов к работе (автономный режим)");
 })();

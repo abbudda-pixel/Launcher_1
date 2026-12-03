@@ -33,6 +33,16 @@
     statusText.textContent = text;
   }
 
+  function tryLoadDirectImg(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("CORS error"));
+      img.src = src;
+    });
+  }
+
   function blobToImage(blob) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(blob);
@@ -48,34 +58,52 @@
       return new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error("Не удалось открыть выбранный файл"));
+        img.onerror = () => reject(new Error("Не удалось открыть файл"));
         img.src = inputUrl;
       });
     }
 
-    const cleanUrl = inputUrl.replace(/^https?:\/\//i, "");
-    const gateways = [
+    const encoded = encodeURIComponent(inputUrl);
+    const noProto = encodeURIComponent(inputUrl.replace(/^https?:\/\//i, ""));
+
+    // 1. Пробуем прямую загрузку через тег Image (как в flags_converter)
+    const imgCandidates = [
       inputUrl,
-      "https://wsrv.nl" + encodeURIComponent(cleanUrl) + "&output=png",
-      "https://allorigins.win" + encodeURIComponent(inputUrl),
-      "https://codetabs.com" + encodeURIComponent(inputUrl)
+      "https://wsrv.nl" + noProto + "&output=png&n=-1",
+      "https://weserv.nl" + noProto + "&output=png"
     ];
 
-    for (let i = 0; i < gateways.length; i++) {
+    for (let i = 0; i < imgCandidates.length; i++) {
       try {
-        const resp = await fetch(gateways[i]);
+        return await tryLoadDirectImg(imgCandidates[i]);
+      } catch (e) {
+        // идём дальше
+      }
+    }
+
+    // 2. Пробуем через fetch-прокси
+    const fetchCandidates = [
+      "https://allorigins.win" + encoded,
+      "https://codetabs.com" + encoded,
+      "https://corsproxy.io?" + encoded
+    ];
+
+    for (let i = 0; i < fetchCandidates.length; i++) {
+      try {
+        const resp = await fetch(fetchCandidates[i]);
         if (!resp.ok) continue;
         const blob = await resp.blob();
         if (blob.size < 400) continue;
         return await blobToImage(blob);
       } catch (e) {
-        // пробуем следующий шлюз
+        // идём дальше
       }
     }
-    throw new Error("Сайт-источник заблокировал прямую ссылку. Сохраните фото на диск и выберите файлом.");
+
+    throw new Error("Сервер картинки заблокировал доступ. Сохраните фото на ПК и выберите файлом.");
   }
 
-  // Автономная сегментация портрета (работает без интернета и внешних серверов)
+  // Деликатная вырезка однотонного фона без закрашивания лица и одежды
   function autoCutoutPortrait(img) {
     const w = img.naturalWidth;
     const h = img.naturalHeight;
@@ -85,33 +113,35 @@
     const sCtx = srcCanvas.getContext("2d");
     sCtx.drawImage(img, 0, 0);
 
+    const sliderVal = parseInt(controls.feather.value, 10);
+    // При 0px возвращаем исходник без изменений
+    if (sliderVal === 0) return srcCanvas;
+
     const imgData = sCtx.getImageData(0, 0, w, h);
     const data = imgData.data;
 
-    // Если картинка уже с прозрачным фоном (PNG), оставляем как есть
+    // Если картинка уже имеет прозрачность (PNG), оставляем как есть
     let hasAlpha = false;
     for (let i = 3; i < data.length; i += 16) {
       if (data[i] < 240) { hasAlpha = true; break; }
     }
     if (hasAlpha) return srcCanvas;
 
-    // Определяем базовый цвет фона по левому верхнему и правому верхнему углам
     function getPixel(x, y) {
       const idx = (y * w + x) * 4;
       return [data[idx], data[idx + 1], data[idx + 2]];
     }
 
-    const c1 = getPixel(2, 2);
-    const c2 = getPixel(w - 3, 2);
-    const c3 = getPixel(Math.floor(w / 2), 2);
-    const bgR = (c1[0] + c2[0] + c3[0]) / 3;
-    const bgG = (c1[1] + c2[1] + c3[1]) / 3;
-    const bgB = (c1[2] + c2[2] + c3[2]) / 3;
+    // Берём цвет фона только из самых верхних углов (1,1) и (w-2, 1)
+    const c1 = getPixel(1, 1);
+    const c2 = getPixel(w - 2, 1);
+    const bgR = (c1[0] + c2[0]) / 2;
+    const bgG = (c1[1] + c2[1]) / 2;
+    const bgB = (c1[2] + c2[2]) / 2;
 
-    // Чувствительность вырезки (зависит от ползунка "Мягкость края вырезки", по умолчанию ~38)
-    const sliderVal = parseInt(controls.feather.value, 10);
-    const tolerance = 28 + sliderVal * 5;
-    const softBand = 16;
+    // Безопасный диапазон допуска: от 4 (при 1px) до 31 (при 10px)
+    const tolerance = 1 + sliderVal * 3;
+    const softBand = 8;
 
     const visited = new Uint8Array(w * h);
     const alphaMask = new Float32Array(w * h);
@@ -124,15 +154,8 @@
       return Math.sqrt(dr * dr + dg * dg + db * db);
     }
 
-    // Обход фона от границ (верхний, левый и правый края), чтобы не задеть светлые глаза/рубашку внутри силуэта
-    const stack = [];
-    for (let x = 0; x < w; x++) {
-      stack.push(x); // верхний край
-    }
-    for (let y = 0; y < Math.floor(h * 0.85); y++) {
-      stack.push(y * w); // левый край
-      stack.push(y * w + (w - 1)); // правый край
-    }
+    // Запускаем волну только с верхних левого и правого углов
+    const stack = [1 * w + 1, 1 * w + (w - 2)];
 
     while (stack.length > 0) {
       const pos = stack.pop();
@@ -143,18 +166,17 @@
       const dist = colorDist(idx);
 
       if (dist <= tolerance + softBand) {
-        if (dist <= tolerance) {
-          alphaMask[pos] = 0;
-        } else {
-          alphaMask[pos] = (dist - tolerance) / softBand;
-        }
+        alphaMask[pos] = dist <= tolerance ? 0 : (dist - tolerance) / softBand;
 
         const x = pos % w;
         const y = (pos - x) / w;
-        if (x > 0 && !visited[pos - 1]) stack.push(pos - 1);
-        if (x < w - 1 && !visited[pos + 1]) stack.push(pos + 1);
-        if (y > 0 && !visited[pos - w]) stack.push(pos - w);
-        if (y < h - 1 && !visited[pos + w]) stack.push(pos + w);
+        // Ограничиваем глубину проникновения вниз до 80% высоты, чтобы не задеть светлую рубашку снизу
+        if (y < Math.floor(h * 0.8)) {
+          if (x > 0 && !visited[pos - 1]) stack.push(pos - 1);
+          if (x < w - 1 && !visited[pos + 1]) stack.push(pos + 1);
+          if (y > 0 && !visited[pos - w]) stack.push(pos - w);
+          if (y < h - 1 && !visited[pos + w]) stack.push(pos + w);
+        }
       }
     }
 
@@ -168,13 +190,13 @@
 
   async function processPortrait(src, isUrl) {
     try {
-      setStatus("loading", "Загрузка и вырезка портрета...");
+      setStatus("loading", "Загрузка и обработка портрета...");
       originalImg = await loadImageSmart(src, isUrl);
       cutoutCanvas = autoCutoutPortrait(originalImg);
       placeholder.style.display = "none";
       canvas.style.display = "block";
       render();
-      setStatus("ready", "Портрет вырезан и вписан в круг");
+      setStatus("ready", "Портрет загружен");
     } catch (err) {
       setStatus("error", err.message);
     }
@@ -198,7 +220,6 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    // Круг строго по центру холста
     const circleRatio = parseInt(controls.circleSize.value, 10) / 100;
     const radius = (W * circleRatio) / 2;
     const cx = W / 2;
@@ -241,14 +262,12 @@
     ctx.save();
     ctx.beginPath();
     if (controls.popOut.checked) {
-      // Верх открыт (голова выходит за верхний край круга), низ строго обрезан по окружности
       ctx.moveTo(0, 0);
       ctx.lineTo(W, 0);
       ctx.lineTo(W, cy);
       ctx.arc(cx, cy, radius, 0, Math.PI, false);
       ctx.lineTo(0, cy);
     } else {
-      // Вся фотография обрезается строго внутри круга
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     }
     ctx.closePath();
@@ -324,7 +343,7 @@
     if (!originalImg) return;
     cutoutCanvas = autoCutoutPortrait(originalImg);
     render();
-    setStatus("ready", "Пересчёт вырезки выполнен");
+    setStatus("ready", "Пересчёт выполнен");
   });
 
   function downloadCanvas(format) {
@@ -351,5 +370,5 @@
   document.getElementById("downloadPngBtn").addEventListener("click", () => downloadCanvas("png"));
   document.getElementById("downloadJpgBtn").addEventListener("click", () => downloadCanvas("jpeg"));
 
-  setStatus("ready", "Готов к работе (автономный режим)");
+  setStatus("ready", "Готов к работе");
 })();

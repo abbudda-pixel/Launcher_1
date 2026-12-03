@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Трекер обновлений сайта (API-парсер)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1e2a6b;color:#fff;font-family:Inter,"Segoe UI",Arial,sans-serif;min-height:100vh}
+.wrap{max-width:1375px;margin:0 auto;padding:32px 24px 48px}
+.kicker{color:#4cc2ff;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+h1{font-size:32px;margin:10px 0 18px}
+.line{border-top:1px solid #3a4796;margin-bottom:28px}
+.card{background:#25337f;border:1px solid #3d4aa0;border-radius:12px;padding:22px 26px}
+.card h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#aab4ee;margin:0 0 12px}
+.card p{margin:0 0 10px;line-height:1.55;color:#dfe4ff}
+.card ul{margin:0;padding-left:20px;line-height:1.6;color:#dfe4ff}
+.card b{color:#ffc247}
+.start{display:block;width:100%;margin:26px 0;padding:24px;font-size:28px;font-weight:700;color:#fff;background:linear-gradient(135deg,#3b5bff,#7a3bff);border:0;border-radius:14px;cursor:pointer;box-shadow:0 8px 28px #0006;transition:.15s}
+.start:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.start:disabled{opacity:.6;cursor:wait}
+#status{text-align:center;color:#aab4ee;margin:-10px 0 16px;min-height:20px}
+.heads{display:none;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:8px}
+.heads div{font-size:13px;color:#aab4ee;padding:0 4px}
+.scroller{display:none;height:80vh;overflow-y:auto;overflow-x:hidden;background:#25337f;border:1px solid #3d4aa0;border-radius:12px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.col{position:relative;overflow:hidden;background:#fff}
+.col+.col{border-left:2px solid #3d4aa0}
+.col iframe{position:absolute;top:0;left:0;border:0;transform-origin:0 0;background:#fff}
+@media(max-width:800px){.heads,.cols{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<div class="kicker">Демо · Портфолио проекта</div>
+<h1>Трекер обновлений сайта (API-парсер)</h1><div class="line"></div>
+
+<div class="card"><h2>Описание</h2>
+<p>Автоматический API-парсер, который <b>каждый рабочий день в 18:00</b> заходит на страницу <a style="color:#4cc2ff" href="https://vipforum.ru/antifraudrussia" target="_blank">vipforum.ru/antifraudrussia</a> и отслеживает изменения в разделах <b>«Программа»</b>, <b>«Партнёры»</b> и <b>«Спикеры»</b>.</p>
+<ul>
+<li>Сравнивает текущее состояние сайта с эталоном (<code>AntiFraud2026_0.html</code>), а затем — с последней сохранённой версией.</li>
+<li>Формирует отчёт по каждому разделу: списки «Добавлено» и «Убрано».</li>
+<li>Сохраняет актуальный снимок в <code>AntiFraud2026_new.html</code> — со следующего дня сравнение идёт с ним.</li>
+<li>Создаёт <code>AntiFraud2026_markers.html</code>, где все изменения подсвечены полупрозрачной красной заливкой.</li>
+<li>Отправляет письмо с темой «Обновление АнтиФрод» на почту и ссылкой на файл с маркерами. <b>Если изменений нет — письмо не отправляется.</b></li>
+</ul></div>
+
+<button class="start" id="start">Старт</button><div id="status"></div>
+
+<div class="heads" id="heads"><div id="lt"></div><div>Изменения выделены (markers)</div></div>
+<div class="scroller" id="scroller"><div class="cols">
+<div class="col" id="cL"><iframe id="L" scrolling="no"></iframe></div>
+<div class="col" id="cR"><iframe id="R" scrolling="no"></iframe></div>
+</div></div></div>
+<script>
+const B='https://abbudda-pixel.github.io/Launcher_1/soft/AF_parcer/';
+const F={base:B+'AntiFraud2026_0.html',nw:B+'AntiFraud2026_new.html',mk:B+'AntiFraud2026_markers.html'};
+const VW=1280; // виртуальная ширина страницы внутри окна
+const $=id=>document.getElementById(id);
+const norm=t=>t.replace(/\s+/g,' ').trim();
+async function txt(u){const r=await fetch(u+'?t='+Date.now());if(!r.ok)throw new Error(r.status);return norm(await r.text())}
+$('start').onclick=async()=>{
+ const b=$('start'),s=$('status');b.disabled=true;s.textContent='Проверяю результат парсера…';
+ let changed=false;
+ try{const[a,n]=await Promise.all([txt(F.base),txt(F.nw)]);changed=a!==n}catch(e){s.textContent='Не удалось получить файлы (демо должно лежать на abbudda-pixel.github.io).';b.disabled=false;return}
+ $('lt').textContent=changed?'Новая версия сайта (new)':'Исходная версия (0) — изменений нет';
+ s.textContent=changed?'Найдены изменения: слева новая версия, справа — с маркерами.':'Изменений нет: слева исходная версия, справа — маркеры.';
+ $('heads').style.display='grid';$('scroller').style.display='block';
+ $('scroller').scrollTop=0;
+ let loaded=0;
+ $('L').onload=$('R').onload=()=>{if(++loaded>=2)init()};
+ [$('L'),$('R')].forEach(f=>{f.style.width=VW+'px';f.style.height='3000px';curH=3000});
+ $('L').src=changed?F.nw:F.base;$('R').src=F.mk;b.disabled=false;
+};
+const SEL='a,button,[role=tab],[onclick],[class*=tab],[class*=hall],[class*=zal],[class*=menu] li,[class*=nav] li,[data-hall],[data-tab],[data-target]';
+let lock=false;
+const lbl=e=>(e.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
+const vis=e=>{try{const r=e.getBoundingClientRect(),cs=e.ownerDocument.defaultView.getComputedStyle(e);return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&cs.display!=='none'}catch(x){return false}};
+const vlist=d=>[...d.querySelectorAll(SEL)].filter(vis);
+function sameList(d,key){return vlist(d).filter(x=>lbl(x)===key)}
+function findTwin(el,d,o){
+ const key=lbl(el),mine=sameList(d,key),k=mine.indexOf(el);
+ if(key&&k>=0){const c=sameList(o,key);if(c[k])return c[k]}
+ const all=vlist(d),i=all.indexOf(el);
+ return i>=0?vlist(o)[i]:null;
+}
+function fire(t){
+ const w=t.ownerDocument.defaultView;
+ ['mousedown','mouseup','click'].forEach(n=>t.dispatchEvent(new w.MouseEvent(n,{bubbles:true,cancelable:true,view:w})));
+}
+function contentH(f){
+ const d=f.contentDocument,w=d.defaultView;let m=Math.max(d.documentElement.scrollHeight,d.body?d.body.scrollHeight:0);
+ d.querySelectorAll('body *').forEach(el=>{const r=el.getBoundingClientRect();if(r.height>0&&r.height<20000)m=Math.max(m,r.bottom+w.scrollY)});
+ return Math.ceil(m);
+}
+let curH=3000;
+function layout(){
+ const w=$('cL').clientWidth,k=w/VW;
+ let need=curH;
+ [$('L'),$('R')].forEach(f=>{try{need=Math.max(need,Math.min(contentH(f),30000))}catch(e){}});
+ if(need>curH+4){curH=need;[$('L'),$('R')].forEach(f=>f.style.height=curH+'px')}
+ [$('L'),$('R')].forEach(f=>f.style.transform='scale('+k+')');
+ [$('cL'),$('cR')].forEach(c=>c.style.height=(curH*k)+'px');
+}
+function goAnchor(id,d){
+ const find=x=>x.getElementById(id)||x.querySelector('a[name="'+CSS.escape(id)+'"]');
+ const t=find(d)||find($('L').contentDocument)||find($('R').contentDocument);
+ if(!t)return;
+ const dd=t.ownerDocument,w=dd.defaultView,k=$('cL').clientWidth/VW;
+ const y=t.getBoundingClientRect().top+w.scrollY;
+ $('scroller').scrollTo({top:Math.max(0,y*k-4),behavior:'smooth'});
+}
+function init(){
+ [[$('L'),$('R')],[$('R'),$('L')]].forEach(([src,dst])=>{
+  try{
+   const d=src.contentDocument,o=dst.contentDocument;
+   d.addEventListener('click',e=>{
+    if(lock)return;
+    const an=e.target.closest('a[href^="#"]');
+    if(an&&an.getAttribute('href').length>1){
+     e.preventDefault();e.stopPropagation();goAnchor(an.getAttribute('href').slice(1),d);return;
+    }
+    let el=e.target.closest(SEL);while(el&&!vis(el))el=el.parentElement&&el.parentElement.closest(SEL);if(!el)return;
+    const t=findTwin(el,d,o);if(!t||t===el)return;
+    lock=true;
+    try{fire(t)}finally{setTimeout(()=>{lock=false},300)}
+    setTimeout(()=>{try{const h=d.defaultView.location.hash;if(h&&o.defaultView.location.hash!==h)o.defaultView.location.hash=h}catch(x){}},120);
+    setTimeout(layout,80);setTimeout(layout,400);setTimeout(layout,1200);
+   },true);
+  }catch(e){$('status').textContent='Синхронизация недоступна: файлы должны быть на одном домене.'}
+ });
+ layout();[300,1000,2500,5000].forEach(t=>setTimeout(layout,t));
+}
+window.addEventListener('resize',()=>{if($('scroller').style.display==='block')layout()});
+</script></body></html>

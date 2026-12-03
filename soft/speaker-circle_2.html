@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Портрет в кружок — Генератор аватаров спикеров</title>
+  <style>
+    :root {
+      --bg-body: #0f1115;
+      --bg-panel: #171a21;
+      --bg-input: #21252e;
+      --border: #2c313d;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-panel);
+    }
+
+    header .badge {
+      display: inline-block;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    header p {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+      padding: 24px 32px;
+      flex: 1;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 920px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .url-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      border-color: #4b5563;
+      background: #2a2f3b;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-success {
+      background: var(--success);
+      border-color: var(--success);
+      color: #06281e;
+      font-weight: 600;
+    }
+
+    .btn-success:hover {
+      filter: brightness(1.08);
+    }
+
+    .file-label {
+      width: 100%;
+      border-style: dashed;
+      padding: 11px;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+
+    .slider-header span:last-child {
+      color: var(--accent);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+      margin-top: 4px;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+
+    /* Правая панель предпросмотра */
+    .preview-panel {
+      justify-content: space-between;
+    }
+
+    .preview-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .tabs {
+      display: flex;
+      background: var(--bg-input);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-panel);
+      color: var(--text-main);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    .canvas-stage {
+      flex: 1;
+      min-height: 460px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      /* Шахматный фон для отображения прозрачности */
+      background-color: #1c2028;
+      background-image:
+        linear-gradient(45deg, #252a34 25%, transparent 25%),
+        linear-gradient(-45deg, #252a34 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #252a34 75%),
+        linear-gradient(-45deg, transparent 75%, #252a34 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    canvas {
+      max-width: 100%;
+      max-height: 480px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      border-radius: 6px;
+    }
+
+    .placeholder-text {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 20px;
+    }
+
+    .placeholder-text strong {
+      display: block;
+      color: var(--text-main);
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+
+    .status-bar {
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #6b7280;
+    }
+
+    .dot.ready { background: var(--success); }
+    .dot.loading { background: #f59e0b; animation: pulse 1s infinite; }
+    .dot.error { background: #ef4444; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .export-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .export-buttons {
+      display: flex;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="badge">Портрет в кружок</div>
+    <h1>Автоматическая обрезка портрета для карточек спикеров</h1>
+    <p>Загрузите фото по URL или с устройства, нейросеть удалит фон и впишет портрет в круг с эффектом выхода за контур.</p>
+  </header>
+
+  <main class="workspace">
+    <!-- Левая колонка: управление -->
+    <aside class="panel">
+      <!-- 1. Загрузка портрета -->
+      <div>
+        <div class="section-title">1. Фотография спикера</div>
+        <div class="input-group">
+          <div class="url-row">
+            <input type="text" id="photoUrlInput" placeholder="https://example.com" />
+            <button class="btn btn-primary" id="loadPhotoUrlBtn">URL</button>
+          </div>
+          <label class="btn file-label">
+            <span>Выбрать файл с устройства</span>
+            <input type="file" id="photoFileInput" accept="image/*" hidden />
+          </label>
+          <span class="hint">Поддерживаются PNG, JPG, WEBP. Фон удаляется автоматически.</span>
+        </div>
+      </div>
+
+      <!-- 2. Настройки фона кружка -->
+      <div>
+        <div class="section-title">2. Фон кружка</div>
+        <div class="input-group">
+          <div class="url-row">
+            <input type="text" id="bgUrlInput" placeholder="URL своего фона (необязательно)" />
+            <button class="btn" id="loadBgUrlBtn">URL</button>
+          </div>
+          <div class="url-row">
+            <label class="btn file-label" style="flex: 1;">
+              <span>Загрузить фон файлом</span>
+              <input type="file" id="bgFileInput" accept="image/*" hidden />
+            </label>
+            <button class="btn" id="resetBgBtn" title="Вернуть серый градиент">Сброс</button>
+          </div>
+          <span class="hint">По умолчанию используется фирменный серо-белый градиент.</span>
+        </div>
+      </div>
+
+      <!-- 3. Регуляторы подгонки -->
+      <div>
+        <div class="section-title">3. Подгонка портрета</div>
+
+        <div class="slider-item">
+          <div class="slider-header">
+            <span>Масштаб портрета</span>
+            <span id="scaleVal">105%</span>
+          </div>
+          <input type="range" id="scaleRange" min="50" max="200" value="105" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-header">
+            <span>Смещение по горизонтали (X)</span>
+            <span id="offsetXVal">0 px</span>
+          </div>
+          <input type="range" id="offsetXRange" min="-200" max="200" value="0" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-header">
+            <span>Смещение по вертикали (Y)</span>
+           
+
+
+
+
+            <span id="offsetYVal">10 px</span>
+          </div>
+          <input type="range" id="offsetYRange" min="-200" max="200" value="10" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-header">
+            <span>Размер круга (от холста)</span>
+            <span id="circleSizeVal">86%</span>
+          </div>
+          <input type="range" id="circleSizeRange" min="60" max="98" value="86" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-header">
+            <span>Мягкость края вырезки</span>
+            <span id="featherVal">2 px</span>
+          </div>
+          <input type="range" id="featherRange" min="0" max="10" value="2" />
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="popOutCheck" checked />
+          <span>Эффект выхода головы за верхний край круга</span>
+        </label>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="outerBgCheck" />
+          <span>Залить внешний фон белым (для JPEG)</span>
+        </label>
+      </div>
+    </aside>
+
+    <div class="panel preview-panel">
+      <div class="preview-toolbar">
+        <div class="tabs">
+          <button class="tab-btn active" id="tabResult">Результат в кружке</button>
+          <button class="tab-btn" id="tabOriginal">Показать оригинал</button>
+        </div>
+        <div class="status-bar">
+          <span class="dot" id="statusDot"></span>
+          <span id="statusText">Инициализация модели ИИ...</span>
+        </div>
+      </div>
+
+      <div class="canvas-stage" id="canvasStage">
+        <div class="placeholder-text" id="placeholder">
+          <strong>Изображение не загружено</strong>
+          Загрузите портрет спикера по ссылке или выберите файл слева.
+        </div>
+        <canvas id="outputCanvas" width="800" height="800" style="display: none;"></canvas>
+      </div>
+
+      <div class="export-bar">
+        <span class="hint">Размер итогового файла: 800 × 800 px</span>
+        <div class="export-buttons">
+          <button class="btn btn-primary" id="reprocessBtn">Пересчитать вырезку</button>
+          <button class="btn btn-success" id="downloadPngBtn">Скачать PNG</button>
+          <button class="btn" id="downloadJpgBtn">Скачать JPEG</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+
+
+  <script type="module">
+    import { ImageSegmenter, FilesetResolver } from "https://jsdelivr.net";
+
+    let imageSegmenter = null;
+    let originalImg = null;
+    let cutoutCanvas = null;
+    let customBgImg = null;
+    let viewMode = "result";
+
+    const canvas = document.getElementById("outputCanvas");
+    const ctx = canvas.getContext("2d");
+    const placeholder = document.getElementById("placeholder");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+
+    const controls = {
+      scale: document.getElementById("scaleRange"),
+      offsetX: document.getElementById("offsetXRange"),
+      offsetY: document.getElementById("offsetYRange"),
+      circleSize: document.getElementById("circleSizeRange"),
+      feather: document.getElementById("featherRange"),
+      popOut: document.getElementById("popOutCheck"),
+      outerBg: document.getElementById("outerBgCheck")
+    };
+
+    const labels = {
+      scale: document.getElementById("scaleVal"),
+      offsetX: document.getElementById("offsetXVal"),
+      offsetY: document.getElementById("offsetYVal"),
+      circleSize: document.getElementById("circleSizeVal"),
+      feather: document.getElementById("featherVal")
+    };
+
+    function setStatus(state, text) {
+      statusDot.className = "dot " + state;
+      statusText.textContent = text;
+    }
+
+// 1. Загрузка нейросети сегментации
+    async function initSegmenter() {
+      try {
+        setStatus("loading", "Загрузка нейросети вырезки фона...");
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://jsdelivr.net/wasm"
+        );
+        imageSegmenter = await ImageSegmenter.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://googleapis.com",
+            delegate: "GPU"
+          },
+          runningMode: "IMAGE",
+          outputCategoryMask: false,
+          outputConfidenceMasks: true
+        });
+        setStatus("ready", "Модель готова к работе");
+      } catch (err) {
+        console.error(err);
+        setStatus("error", "Ошибка загрузки ИИ (нужен локальный сервер или HTTPS)");
+      }
+    }
+
+    initSegmenter();
+
+// 2. Загрузка изображения (файл или URL)
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Не удалось загрузить изображение (проверьте ссылку или CORS)."));
+        img.src = src;
+      });
+    }
+
+    async function handlePortraitLoad(src) {
+      try {
+        setStatus("loading", "Обработка изображения...");
+        originalImg = await loadImage(src);
+        await extractPerson();
+        placeholder.style.display = "none";
+        canvas.style.display = "block";
+        render();
+        setStatus("ready", "Портрет обработан");
+      } catch (e) {
+        setStatus("error", e.message);
+        alert(e.message);
+      }
+    }
+
+// 3. Вырезание человека по маске MediaPipe
+    async function extractPerson() {
+      if (!originalImg) return;
+      const w = originalImg.naturalWidth;
+      const h = originalImg.naturalHeight;
+
+      cutoutCanvas = document.createElement("canvas");
+      cutoutCanvas.width = w;
+      cutoutCanvas.height = h;
+      const cCtx = cutoutCanvas.getContext("2d");
+
+// Если модель ещё не загрузилась, просто рисуем оригинал
+      if (!imageSegmenter) {
+        cCtx.drawImage(originalImg, 0, 0);
+        return;
+      }
+
+      const result = imageSegmenter.segment(originalImg);
+      const mask = result.confidenceMasks[0].getAsFloat32Array();
+
+// Создаём временный холст для маски
+      const maskCanvas = document.createElement("canvas");
+      maskCanvas.width = w;
+      maskCanvas.height = h;
+      const mCtx = maskCanvas.getContext("2d");
+      const maskImgData = mCtx.createImageData(w, h);
+
+      for (let i = 0; i < mask.length; i++) {
+
+// Плавный порог уверенности для чистых краёв волос
+        const conf = mask[i];
+        const alpha = conf > 0.55 ? 255 : conf < 0.25 ? 0 : Math.round(((conf - 0.25) / 0.3) * 255);
+        maskImgData.data[i * 4] = 255;
+        maskImgData.data[i * 4 + 1] = 255;
+        maskImgData.data[i * 4 + 2] = 255;
+        maskImgData.data[i * 4 + 3] = alpha;
+      }
+      mCtx.putImageData(maskImgData, 0, 0);
+
+// Применяем размытие края маски (feather)
+      const blurPx = parseInt(controls.feather.value, 10);
+      cCtx.save();
+      if (blurPx > 0) cCtx.filter = "blur(" + blurPx + "px)";
+      cCtx.drawImage(maskCanvas, 0, 0);
+      cCtx.restore();
+
+// Оставляем только пиксели человека поверх маски
+      cCtx.globalCompositeOperation = "source-in";
+      cCtx.drawImage(originalImg, 0, 0);
+      cCtx.globalCompositeOperation = "source-over";
+    }
+
+// 4. Отрисовка финальной композиции в кружке
+    function render() {
+      if (!originalImg) return;
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+// Режим просмотра оригинала
+      if (viewMode === "original") {
+        const ratio = Math.min(W / originalImg.naturalWidth, H / originalImg.naturalHeight);
+        const dw = originalImg.naturalWidth * ratio;
+        const dh = originalImg.naturalHeight * ratio;
+        ctx.drawImage(originalImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        return;
+      }
+
+// Внешний фон (прозрачный или белый)
+      if (controls.outerBg.checked) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, W, H);
+      }
+
+// Параметры круга (смещаем чуть вниз, чтобы сверху было место для головы)
+      const circleRatio = parseInt(controls.circleSize.value, 10) / 100;
+      const radius = (W * circleRatio) / 2;
+      const cx = W / 2;
+      const cy = H - radius - 20;
+
+// Шаг А: Рисуем фон внутри круга
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+
+// Пользовательский фон (cover)
+      if (customBgImg) {
+        const bgRatio = Math.max((radius * 2) / customBgImg.naturalWidth, (radius * 2) / customBgImg.naturalHeight);
+        const bw = customBgImg.naturalWidth * bgRatio;
+        const bh = customBgImg.naturalHeight * bgRatio;
+        ctx.drawImage(customBgImg, cx - bw / 2, cy - bh / 2, bw, bh);
+      } else {
+
+// Фирменный серый градиент как на образце
+        const grad = ctx.createLinearGradient(cx, cy - radius, cx, cy + radius);
+        grad.addColorStop(0, "#f2f2f2");
+        grad.addColorStop(0.55, "#d6d6d6");
+        grad.addColorStop(1, "#a6a6a6");
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+      }
+      ctx.restore();
+
+// Шаг Б: Рисуем портрет спикера
+      if (!cutoutCanvas) return;
+
+      const scale = parseInt(controls.scale.value, 10) / 100;
+      const offX = parseInt(controls.offsetX.value, 10);
+      const offY = parseInt(controls.offsetY.value, 10);
+
+      const baseFit = (radius * 2) / Math.min(cutoutCanvas.width, cutoutCanvas.height);
+      const drawW = cutoutCanvas.width * baseFit * scale;
+      const drawH = cutoutCanvas.height * baseFit * scale;
+      const drawX = cx - drawW / 2 + offX;
+      const drawY = cy - drawH / 2 + offY;
+
+      ctx.save();
+      ctx.beginPath();
+      if (controls.popOut.checked) {
+
+// Верхняя часть открыта (голова выходит за круг), нижняя часть обрезается по дуге круга
+        ctx.moveTo(0, 0);
+        ctx.lineTo(W, 0);
+        ctx.lineTo(W, cy);
+        ctx.arc(cx, cy, radius, 0, Math.PI, false);
+        ctx.lineTo(0, cy);
+      } else {
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      }
+
+// Классическая обрезка строго внутри круга
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.drawImage(cutoutCanvas, drawX, drawY, drawW, drawH);
+      ctx.restore();
+    }
+
+ // Обновление подписей и перерисовка при движении ползунков
+
+    function bindControls() {
+      controls.scale.addEventListener("input", () => { labels.scale.textContent = controls.scale.value + "%"; render(); });
+      controls.offsetX.addEventListener("input", () => { labels.offsetX.textContent = controls.offsetX.value + " px"; render(); });
+      controls.offsetY.addEventListener("input", () => { labels.offsetY.textContent = controls.offsetY.value + " px"; render(); });
+      controls.circleSize.addEventListener("input", () => { labels.circleSize.textContent = controls.circleSize.value + "%"; render(); });
+      controls.feather.addEventListener("input", async () => {
+        labels.feather.textContent = controls.feather.value + " px";
+        if (originalImg) { await extractPerson(); render(); }
+      });
+      controls.popOut.addEventListener("change", render);
+      controls.outerBg.addEventListener("change", render);
+    }
+
+    bindControls();
+
+// Обработчики загрузки фото спикера 
+
+    document.getElementById("loadPhotoUrlBtn").addEventListener("click", () => {
+      const url = document.getElementById("photoUrlInput").value.trim();
+      if (url) handlePortraitLoad(url);
+    });
+
+    document.getElementById("photoFileInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => handlePortraitLoad(ev.target.result);
+      reader.readAsDataURL(file);
+    });
+
+// Обработчики загрузки фона
+
+    document.getElementById("loadBgUrlBtn").addEventListener("click", async () => {
+      const url = document.getElementById("bgUrlInput").value.trim();
+      if (!url) return;
+      try { customBgImg = await loadImage(url); render(); } catch (e) { alert(e.message); }
+    });
+
+    document.getElementById("bgFileInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => { customBgImg = await loadImage(ev.target.result); render(); };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("resetBgBtn").addEventListener("click", () => {
+      customBgImg = null;
+      document.getElementById("bgUrlInput").value = "";
+      render();
+    });
+
+// Переключение вкладок «Результат» / «Оригинал»
+
+    const tabResult = document.getElementById("tabResult");
+    const tabOriginal = document.getElementById("tabOriginal");
+
+    tabResult.addEventListener("click", () => {
+      viewMode = "result";
+      tabResult.classList.add("active");
+      tabOriginal.classList.remove("active");
+      render();
+    });
+
+    tabOriginal.addEventListener("click", () => {
+      viewMode = "original";
+      tabOriginal.classList.add("active");
+      tabResult.classList.remove("active");
+      render();
+    });
+
+// Пересчёт вырезки
+
+document.getElementById("reprocessBtn").addEventListener("click", async () => {
+if (!originalImg) return;
+setStatus("loading", "Пересчёт вырезки...");
+await extractPerson();
+render();
+setStatus("ready", "Готово");
+});
+
+// Скачивание PNG и JPEG
+function downloadCanvas(format) {
+if (!originalImg) return;
+const prevMode = viewMode;
+viewMode = "result";
+const prevOuter = controls.outerBg.checked;
+if (format === "jpeg" && !prevOuter) controls.outerBg.checked = true;
+render();
+const mime = format === "jpeg" ? "image/jpeg" : "image/png";
+const link = document.createElement("a");
+link.download = "speaker-avatar." + (format === "jpeg" ? "jpg" : "png");
+link.href = canvas.toDataURL(mime, 0.95);
+link.click();
+
+// Возвращаем состояние интерфейса
+controls.outerBg.checked = prevOuter;
+viewMode = prevMode;
+render();
+}
+document.getElementById("downloadPngBtn").addEventListener("click", () => downloadCanvas("png"));
+document.getElementById("downloadJpgBtn").addEventListener("click", () => downloadCanvas("jpeg"));
+
+
+
+<FollowUp>
+
+
+### Что добавлено в приложение
+* **Автоматическая вырезка силуэта (MediaPipe Selfie Segmenter):** при загрузке любого фото нейросеть отделяет спикера от фона прямо в браузере, а ползунок *«Мягкость края вырезки»* убирает «лесенку» вокруг волос и плеч.
+* **Режим «Выход головы за верхний край круга»:** галочка включает ту самую композицию с вашего образца, где нижняя часть пиджака ровно обрезана по окружности, а голова выступает сверху за границу круга.
+* **Гибкий фон круга:** по умолчанию рисуется плавный светло-серый градиент (`#f2f2f2` → `#a6a6a6`), но вы можете подставить любое фоновое изображение по URL или файлом (и вернуть градиент кнопкой «Сброс»).
+* **Экспорт в PNG и JPEG:** кнопка **«Скачать PNG»** сохраняет файл с прозрачным внешним фоном (идеально для вёрстки сайта и презентаций), а **«Скачать JPEG»** автоматически подкладывает белый фон вокруг круга.
+
+
+### Про окно «HP Programmable Key не установлен»
+Это системная утилита ноутбуков HP, которая срабатывает при случайном нажатии функциональной клавиши на клавиатуре (например, `F12` без `Fn` или специальной программируемой кнопки HP), когда вы открываете или обновляете файл. К коду страницы это сообщение отношения не имеет — его можно просто закрыть.
+
+
+В этих двух блоках все теги отображаются ровно в чёрных окнах без разрывов — скопируйте их через иконку **«Копировать»** в правом верхнем углу каждого окна и сохраните файл. Если при загрузке фото модель нейросети выдаст ошибку, напишите, как именно вы открываете файл (с диска или через сервер).
+
+Проверьте, пожалуйста, отображается ли теперь правая панель с кнопками **«Скачать PNG» / «Скачать JPEG»** и какой статус горит рядом с индикатором модели ИИ. Если браузер при открытии файла с диска выдаст ошибку загрузки ИИ, напишите — подскажу, как запустить его в один клик.
+
+Если потребуется доработка инструмента, уточните:
+* Нужно ли добавить **настройку цвета обводки (рамки)** вокруг круга или **внутреннюю тень**
+* Требуется ли **пакетная загрузка** сразу нескольких фото с выгрузкой в ZIP-архив
+* Нужны ли **точные цвета/шрифты** из вашего `Launcher_1` (можно прислать фрагмент CSS)
+
+</FollowUp>
+

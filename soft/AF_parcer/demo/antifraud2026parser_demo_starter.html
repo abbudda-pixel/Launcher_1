@@ -48,7 +48,7 @@ h1{font-size:32px;margin:10px 0 18px}
 </div></div></div>
 <script>
 const B='https://abbudda-pixel.github.io/Launcher_1/soft/AF_parcer/';
-const F={base:B+'AntiFraud2026_0.html',nw:B+'AntiFraud2026_new.html',mk:B+'AntiFraud2026_markers.html'};
+const F={base:B+'AntiFraud2026_0.html',nw:B+'AntiFraud2026_0.html',mk:B+'AntiFraud2026_markers.html'}; // 3 декабря в рамках расследования сбоя поменял значение nw с 'AntiFraud2026_new.html' на 'AntiFraud2026_0.html' - Потом назначить nw = _n-1 за которое взять сохранённое до пересохранение значение _new
 const VW=1280; // виртуальная ширина страницы внутри окна
 const $=id=>document.getElementById(id);
 const norm=t=>t.replace(/\s+/g,' ').trim();
@@ -58,7 +58,7 @@ $('start').onclick=async()=>{
  let changed=false;
  try{const[a,n]=await Promise.all([txt(F.base),txt(F.nw)]);changed=a!==n}catch(e){s.textContent='Не удалось получить файлы (демо должно лежать на abbudda-pixel.github.io).';b.disabled=false;return}
  $('lt').textContent=changed?'Новая версия сайта (new)':'Исходная версия (0) — изменений нет';
- s.textContent=changed?'Найдены изменения: слева новая версия, справа — с маркерами.':'Изменений нет: слева исходная версия, справа — маркеры.';
+ s.textContent=changed?'Найдены изменения: слева (ВАЖНО --- не новая версия, а предыдущая, то есть нужен файл _n-1), справа — с маркерами.':'Изменений нет: слева исходная версия (ВАЖНО --- _0), справа — маркеры.';
  $('heads').style.display='grid';$('scroller').style.display='block';
  $('scroller').scrollTop=0;
  let loaded=0;

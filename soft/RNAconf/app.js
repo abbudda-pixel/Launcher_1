@@ -1,5 +1,6 @@
 (function() {
   let segmenter = null;
+  let isModelReady = false;
   let originalImg = null;
   let cutoutCanvas = null;
   let customBgImg = null;
@@ -34,10 +35,10 @@
     statusText.textContent = text;
   }
 
-  function initAI() {
+  async function initAI() {
     try {
       if (typeof SelfieSegmentation === "undefined") {
-        setStatus("error", "Нейросеть не загрузилась (проверьте интернет)");
+        setStatus("error", "Не удалось подключить библиотеку ИИ");
         return;
       }
       setStatus("loading", "Загрузка нейросети вырезки фона...");
@@ -46,9 +47,12 @@
       });
       segmenter.setOptions({ modelSelection: 1 });
       segmenter.onResults(onSegmentResults);
+      await segmenter.initialize();
+      isModelReady = true;
       setStatus("ready", "Модель готова к работе");
     } catch (e) {
-      setStatus("error", "Ошибка ИИ: " + e.message);
+      console.error(e);
+      setStatus("error", "Ошибка инициализации ИИ: " + e.message);
     }
   }
 
@@ -61,56 +65,74 @@
     cutoutCanvas.height = h;
     const cCtx = cutoutCanvas.getContext("2d");
     const blurPx = parseInt(controls.feather.value, 10);
+
     cCtx.save();
     if (blurPx > 0) cCtx.filter = "blur(" + blurPx + "px)";
     cCtx.drawImage(results.segmentationMask, 0, 0, w, h);
     cCtx.restore();
+
     cCtx.globalCompositeOperation = "source-in";
     cCtx.drawImage(originalImg, 0, 0, w, h);
     cCtx.globalCompositeOperation = "source-over";
+
     placeholder.style.display = "none";
     canvas.style.display = "block";
     render();
-    setStatus("ready", "Портрет обработан");
+    setStatus("ready", "Фон удалён, портрет готов");
   }
 
-  function loadImage(src, useCors) {
+  function loadSingleImage(src) {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      if (useCors) img.crossOrigin = "anonymous";
+      img.crossOrigin = "anonymous";
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("Не удалось загрузить картинку. Если это ссылка с чужого сайта, скачайте фото на диск и загрузите файлом."));
+      img.onerror = () => reject(new Error("Ошибка загрузки"));
       img.src = src;
     });
   }
 
-  async function processPortrait(src, isUrl) {
-    try {
-      setStatus("loading", "Загрузка и вырезка фона...");
-      originalImg = await loadImage(src, isUrl);
-      if (segmenter) {
-        await segmenter.send({ image: originalImg });
-      } else {
-        cutoutCanvas = document.createElement("canvas");
-        cutoutCanvas.width = originalImg.naturalWidth;
-        cutoutCanvas.height = originalImg.naturalHeight;
-        cutoutCanvas.getContext("2d").drawImage(originalImg, 0, 0);
-        placeholder.style.display = "none";
-        canvas.style.display = "block";
-        render();
-        setStatus("ready", "Загружено (без удаления фона)");
+  async function loadImageSmart(url, isExternalUrl) {
+    if (!isExternalUrl) return await loadSingleImage(url);
+    const proxies = [
+      url,
+      "https://corsproxy.io?" + encodeURIComponent(url),
+      "https://allorigins.win" + encodeURIComponent(url)
+    ];
+    for (let i = 0; i < proxies.length; i++) {
+      try {
+        return await loadSingleImage(proxies[i]);
+      } catch (e) {
+        if (i === proxies.length - 1) {
+          throw new Error("Сервер картинки блокирует загрузку. Сохраните фото на диск и загрузите файлом.");
+        }
       }
-    } catch (err) {
-      setStatus("error", err.message);
-      alert(err.message);
     }
   }
 
+  async function processPortrait(src, isUrl) {
+    try {
+      setStatus("loading", "Загрузка изображения...");
+      originalImg = await loadImageSmart(src, isUrl);
+      if (!isModelReady) {
+        setStatus("loading", "Ожидание запуска нейросети...");
+        await initAI();
+      }
+      if (isModelReady && segmenter) {
+        setStatus("loading", "Нейросеть вырезает портрет...");
+        await segmenter.send({ image: originalImg });
+      } else {
+        setStatus("error", "Модель ИИ не ответила — попробуйте обновить страницу");
+      }
+    } catch (err) {
+      setStatus("error", err.message);
+    }
+  }
   function render() {
     if (!originalImg) return;
     const W = canvas.width;
     const H = canvas.height;
     ctx.clearRect(0, 0, W, H);
+
     if (viewMode === "original") {
       const ratio = Math.min(W / originalImg.naturalWidth, H / originalImg.naturalHeight);
       const dw = originalImg.naturalWidth * ratio;
@@ -118,19 +140,23 @@
       ctx.drawImage(originalImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
       return;
     }
+
     if (controls.outerBg.checked) {
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, W, H);
     }
+
     const circleRatio = parseInt(controls.circleSize.value, 10) / 100;
     const radius = (W * circleRatio) / 2;
     const cx = W / 2;
     const cy = H - radius - 20;
+
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.closePath();
     ctx.clip();
+
     if (customBgImg) {
       const bgRatio = Math.max((radius * 2) / customBgImg.naturalWidth, (radius * 2) / customBgImg.naturalHeight);
       const bw = customBgImg.naturalWidth * bgRatio;
@@ -145,7 +171,9 @@
       ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
     }
     ctx.restore();
+
     if (!cutoutCanvas) return;
+
     const scale = parseInt(controls.scale.value, 10) / 100;
     const offX = parseInt(controls.offsetX.value, 10);
     const offY = parseInt(controls.offsetY.value, 10);
@@ -154,6 +182,7 @@
     const drawH = cutoutCanvas.height * baseFit * scale;
     const drawX = cx - drawW / 2 + offX;
     const drawY = cy - drawH / 2 + offY;
+
     ctx.save();
     ctx.beginPath();
     if (controls.popOut.checked) {
@@ -177,7 +206,7 @@
   controls.circleSize.addEventListener("input", () => { labels.circleSize.textContent = controls.circleSize.value + "%"; render(); });
   controls.feather.addEventListener("input", async () => {
     labels.feather.textContent = controls.feather.value + " px";
-    if (originalImg && segmenter) await segmenter.send({ image: originalImg });
+    if (originalImg && isModelReady) await segmenter.send({ image: originalImg });
   });
   controls.popOut.addEventListener("change", render);
   controls.outerBg.addEventListener("change", render);
@@ -198,14 +227,24 @@
   document.getElementById("loadBgUrlBtn").addEventListener("click", async () => {
     const url = document.getElementById("bgUrlInput").value.trim();
     if (!url) return;
-    try { customBgImg = await loadImage(url, true); render(); } catch (err) { alert(err.message); }
+    try {
+      setStatus("loading", "Загрузка фона...");
+      customBgImg = await loadImageSmart(url, true);
+      render();
+      setStatus("ready", "Фон обновлён");
+    } catch (err) {
+      setStatus("error", err.message);
+    }
   });
 
   document.getElementById("bgFileInput").addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = async (ev) => { customBgImg = await loadImage(ev.target.result, false); render(); };
+    reader.onload = async (ev) => {
+      customBgImg = await loadImageSmart(ev.target.result, false);
+      render();
+    };
     reader.readAsDataURL(file);
   });
 
@@ -221,7 +260,7 @@
   tabOriginal.addEventListener("click", () => { viewMode = "original"; tabOriginal.classList.add("active"); tabResult.classList.remove("active"); render(); });
 
   document.getElementById("reprocessBtn").addEventListener("click", async () => {
-    if (!originalImg || !segmenter) return;
+    if (!originalImg || !isModelReady) return;
     setStatus("loading", "Пересчёт вырезки...");
     await segmenter.send({ image: originalImg });
   });
@@ -240,7 +279,7 @@
       link.href = canvas.toDataURL(mime, 0.95);
       link.click();
     } catch (e) {
-      alert("Браузер заблокировал скачивание картинки, загруженной по чужой ссылке (CORS). Скачайте исходное фото на диск и загрузите его через кнопку «Выбрать файл с устройства».");
+      setStatus("error", "Ошибка сохранения файла: " + e.message);
     }
     controls.outerBg.checked = prevOuter;
     viewMode = prevMode;

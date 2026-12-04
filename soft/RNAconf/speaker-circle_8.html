@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Портрет в кружок — Генератор аватаров спикеров</title>
+  <style>
+    :root {
+      --bg-body: #0f1115;
+      --bg-panel: #171a21;
+      --bg-input: #21252e;
+      --border: #2c313d;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-panel);
+    }
+
+    header .badge {
+      display: inline-block;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    header p {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+      padding: 24px 32px;
+      flex: 1;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 920px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .url-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      border-color: #4b5563;
+      background: #2a2f3b;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-success {
+      background: var(--success);
+      border-color: var(--success);
+      color: #06281e;
+      font-weight: 600;
+    }
+
+    .btn-success:hover {
+      filter: brightness(1.08);
+    }
+
+    .file-label {
+      width: 100%;
+      border-style: dashed;
+      padding: 11px;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+
+    .slider-header span:last-child {
+      color: var(--accent);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+      margin-top: 4px;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+
+    /* Правая панель предпросмотра */
+    .preview-panel {
+      justify-content: space-between;
+    }
+
+    .preview-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .tabs {
+      display: flex;
+      background: var(--bg-input);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-panel);
+      color: var(--text-main);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+
+    .canvas-stage {
+      flex: 1;
+      min-height: 460px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      /* Шахматный фон для отображения прозрачности */
+      background-color: #1c2028;
+      background-image:
+        linear-gradient(45deg, #252a34 25%, transparent 25%),
+        linear-gradient(-45deg, #252a34 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #252a34 75%),
+        linear-gradient(-45deg, transparent 75%, #252a34 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    canvas {
+      max-width: 100%;
+      max-height: 480px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      border-radius: 6px;
+    }
+
+    .placeholder-text {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 20px;
+    }
+
+    .placeholder-text strong {
+      display: block;
+      color: var(--text-main);
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+
+    .status-bar {
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #6b7280;
+    }
+
+    .dot.ready { background: var(--success); }
+    .dot.loading { background: #f59e0b; animation: pulse 1s infinite; }
+    .dot.error { background: #ef4444; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .export-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .export-buttons {
+      display: flex;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="badge">Портрет в кружок</div>
+    <h1>Автоматическая обрезка портрета для карточек спикеров</h1>
+    <p>Загрузите фото по URL или с устройства, нейросеть удалит фон и впишет портрет в круг с эффектом выхода за контур.</p>
+  </header>
+
+  <main class="workspace">
+    <!-- Левая колонка: управление -->
+    <aside class="panel">
+      <!-- 1. Загрузка портрета -->
+      <div>
+        <div class="section-title">1. Фотография спикера</div>
+        <div class="input-group">
+          <div class="url-row">
+            <input type="text" id="photoUrlInput" placeholder="https://example.com" />
+            <button class="btn btn-primary" id="loadPhotoUrlBtn">URL</button>
+          </div>
+          <label class="btn file-label">
+            <span>Выбрать файл с устройства</span>
+            <input type="file" id="photoFileInput" accept="image/*" hidden />
+          </label>
+          <span class="hint">Поддерживаются PNG, JPG, WEBP. Фон удаляется автоматически.</span>
+        </div>
+      </div>
+
+      <!-- 2. Настройки фона кружка -->
+      <div>
+        <div class="section-title">2. Фон кружка</div>
+        <div class="input-group">
+          <div class="url-row">
+            <input type="text" id="bgUrlInput" placeholder="URL своего фона (необязательно)" />
+            <button class="btn" id="loadBgUrlBtn">URL</button>
+          </div>
+          <div class="url-row">
+            <label class="btn file-label" style="flex: 1;">
+              <span>Загрузить фон файлом</span>
+              <input type="file" id="bgFileInput" accept="image/*" hidden />
+            </label>
+            <button class="btn" id="resetBgBtn" title="Вернуть серый градиент">Сброс</button>
+          </div>
+          <span class="hint">По умолчанию используется фирменный серо-белый градиент.</span>
+        </div>
+      </div>
+
+      <!-- 3. Регуляторы подгонки -->
+      <div>
+        <div class="section-title">3. Подгонка портрета</div>
+
+        <div class="slider-item">
+          <div class="slider-header">
+            <span>Масштаб портрета</span>
+            <span id="scaleVal">105%</span>
+          </div>
+          <input type="range" id="scaleRange" min="50" max="200" value="105" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-header">
+            <span>Смещение по горизонтали (X)</span>
+            <span id="offsetXVal">0 px</span>
+          </div>
+          <input type="range" id="offsetXRange" min="-200" max="200" value="0" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-header">
+            <span>Смещение по вертикали (Y)</span>
+           
+
+
+
+
+            <span id="offsetYVal">10 px</span>
+          </div>
+          <input type="range" id="offsetYRange" min="-200" max="200" value="10" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-header">
+            <span>Размер круга (от холста)</span>
+            <span id="circleSizeVal">86%</span>
+          </div>
+          <input type="range" id="circleSizeRange" min="60" max="98" value="86" />
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-header">
+            <span>Мягкость края вырезки</span>
+            <span id="featherVal">2 px</span>
+          </div>
+          <input type="range" id="featherRange" min="0" max="10" value="2" />
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="popOutCheck" checked />
+          <span>Эффект выхода головы за верхний край круга</span>
+        </label>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="outerBgCheck" />
+          <span>Залить внешний фон белым (для JPEG)</span>
+        </label>
+      </div>
+    </aside>
+
+    <div class="panel preview-panel">
+      <div class="preview-toolbar">
+        <div class="tabs">
+          <button class="tab-btn active" id="tabResult">Результат в кружке</button>
+          <button class="tab-btn" id="tabOriginal">Показать оригинал</button>
+        </div>
+        <div class="status-bar">
+          <span class="dot" id="statusDot"></span>
+          <span id="statusText">Инициализация модели ИИ...</span>
+        </div>
+      </div>
+
+      <div class="canvas-stage" id="canvasStage">
+        <div class="placeholder-text" id="placeholder">
+          <strong>Изображение не загружено</strong>
+          Загрузите портрет спикера по ссылке или выберите файл слева.
+        </div>
+        <canvas id="outputCanvas" width="800" height="800" style="display: none;"></canvas>
+      </div>
+
+      <div class="export-bar">
+        <span class="hint">Размер итогового файла: 800 × 800 px</span>
+        <div class="export-buttons">
+          <button class="btn btn-primary" id="reprocessBtn">Пересчитать вырезку</button>
+          <button class="btn btn-success" id="downloadPngBtn">Скачать PNG</button>
+          <button class="btn" id="downloadJpgBtn">Скачать JPEG</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+<script src="https://jsdelivr.net" crossorigin="anonymous"></script>
+<script src="app.js?v=5"></script>
+</body>
+</html>

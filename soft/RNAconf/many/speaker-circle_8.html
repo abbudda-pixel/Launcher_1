@@ -358,20 +358,22 @@ input[type="color"] { width: 34px; height: 32px; border: 1px solid var(--border)
     <!-- Левая колонка: управление -->
     <aside class="panel">
       <!-- 1. Загрузка портрета -->
-      <div>
-        <div class="section-title">1. Фотография спикера</div>
-        <div class="input-group">
-          <div class="url-row">
-            <input type="text" id="photoUrlInput" placeholder="https://example.com" />
-            <button class="btn btn-primary" id="loadPhotoUrlBtn">URL</button>
-          </div>
-          <label class="btn file-label">
-            <span>Выбрать файл с устройства</span>
-            <input type="file" id="photoFileInput" accept="image/*" hidden />
-          </label>
-          <span class="hint">Поддерживаются PNG, JPG, WEBP. Фон удаляется автоматически.</span>
-        </div>
-      </div>
+     <div>
+  <div class="section-title">1. Загрузка фото (1 или пакет)</div>
+  <div class="input-group">
+    <div class="row">
+      <input type="text" id="photoUrlInput" placeholder="https://example.com" />
+      <button class="btn btn-primary" id="loadPhotoUrlBtn">URL</button>
+    </div>
+    <label class="btn file-label">
+      <span id="uploadLabelText">Выбрать 1 или несколько фото с устройства</span>
+      <input type="file" id="photoFileInput" accept="image/*" multiple hidden />
+    </label>
+    <span class="hint">Выберите 1 файл для одиночной работы или выделите сразу группу (Ctrl/Shift) для пакетного режима.</span>
+  </div>
+</div>
+
+      
 
       <!-- 2. Настройки фона кружка -->
       <div>

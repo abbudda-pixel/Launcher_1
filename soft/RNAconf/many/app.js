@@ -201,83 +201,116 @@
       setStatus("error", err.message);
     }
   }
-  function render() {
-    if (!originalImg) return;
-    const W = canvas.width;
-    const H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-
-    if (viewMode === "original") {
-      const ratio = Math.min(W / originalImg.naturalWidth, H / originalImg.naturalHeight);
-      const dw = originalImg.naturalWidth * ratio;
-      const dh = originalImg.naturalHeight * ratio;
-      ctx.drawImage(originalImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
-      return;
+  function detectHeadBounds(cCanvas) {
+  const w = cCanvas.width, h = cCanvas.height;
+  const data = cCanvas.getContext("2d").getImageData(0, 0, w, h).data;
+  let minX = w, maxX = 0, minY = h, found = false;
+  for (let y = 0; y < h; y += 2) {
+    for (let x = 0; x < w; x += 2) {
+      if (data[(y * w + x) * 4 + 3] > 128) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        found = true;
+      }
     }
+  }
+  return found ? { centerX: (minX + maxX) / 2, topY: minY } : { centerX: w / 2, topY: 0 };
+}
 
-    if (controls.outerBg.checked) {
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, W, H);
-    }
+function drawAvatarToCanvas(tCanvas, imgObj, cutObj, forceWhite) {
+  const tCtx = tCanvas.getContext("2d");
+  const W = tCanvas.width, H = tCanvas.height;
+  tCtx.clearRect(0, 0, W, H);
+  if (forceWhite || controls.outerBg.checked) { tCtx.fillStyle = "#ffffff"; tCtx.fillRect(0, 0, W, H); }
 
-    const circleRatio = parseInt(controls.circleSize.value, 10) / 100;
-    const radius = (W * circleRatio) / 2;
-    const cx = W / 2;
-    const cy = H / 2;
+  const radius = (W * (parseInt(controls.circleSize.value, 10) / 100)) / 2;
+  const cx = W / 2, cy = H / 2;
 
-    // 1. Фон внутри круга
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.clip();
+  tCtx.save();
+  tCtx.beginPath();
+  tCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+  tCtx.closePath();
+  tCtx.clip();
 
-    if (customBgImg) {
-      const bgRatio = Math.max((radius * 2) / customBgImg.naturalWidth, (radius * 2) / customBgImg.naturalHeight);
-      const bw = customBgImg.naturalWidth * bgRatio;
-      const bh = customBgImg.naturalHeight * bgRatio;
-      ctx.drawImage(customBgImg, cx - bw / 2, cy - bh / 2, bw, bh);
-    } else {
-      const grad = ctx.createLinearGradient(cx, cy - radius, cx, cy + radius);
-      grad.addColorStop(0, "#f2f2f2");
-      grad.addColorStop(0.55, "#d6d6d6");
-      grad.addColorStop(1, "#a6a6a6");
-      ctx.fillStyle = grad;
-      ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-    }
-    ctx.restore();
+  if (customBgImg) {
+    const r = Math.max((radius * 2) / customBgImg.naturalWidth, (radius * 2) / customBgImg.naturalHeight);
+    tCtx.drawImage(customBgImg, cx - (customBgImg.naturalWidth * r) / 2, cy - (customBgImg.naturalHeight * r) / 2, customBgImg.naturalWidth * r, customBgImg.naturalHeight * r);
+  } else {
+    const grad = tCtx.createLinearGradient(cx, cy - radius, cx, cy + radius);
+    grad.addColorStop(0, document.getElementById("bgTopColor").value);
+    grad.addColorStop(1, document.getElementById("bgBottomColor").value);
+    tCtx.fillStyle = grad;
+    tCtx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+  }
 
-    if (!cutoutCanvas) return;
+  const shBlur = parseInt(document.getElementById("innerShadowRange").value, 10);
+  if (shBlur > 0) {
+    tCtx.save();
+    tCtx.beginPath();
+    tCtx.arc(cx, cy, radius + shBlur, 0, Math.PI * 2);
+    tCtx.arc(cx, cy, radius, 0, Math.PI * 2, true);
+    tCtx.shadowColor = "rgba(0,0,0,0.6)";
+    tCtx.shadowBlur = shBlur;
+    tCtx.fill();
+    tCtx.restore();
+  }
+  tCtx.restore();
 
-    // 2. Портрет поверх круга
+  if (cutObj) {
     const scale = parseInt(controls.scale.value, 10) / 100;
     const offX = parseInt(controls.offsetX.value, 10);
     const offY = parseInt(controls.offsetY.value, 10);
-    const baseFit = (radius * 2) / Math.min(cutoutCanvas.width, cutoutCanvas.height);
-    const drawW = cutoutCanvas.width * baseFit * scale;
-    const drawH = cutoutCanvas.height * baseFit * scale;
-    const drawX = cx - drawW / 2 + offX;
-    const drawY = cy - drawH / 2 + offY;
+    const baseFit = (radius * 2) / Math.min(cutObj.width, cutObj.height);
+    const drawW = cutObj.width * baseFit * scale;
+    const drawH = cutObj.height * baseFit * scale;
+    let drawX = cx - drawW / 2 + offX;
+    let drawY = cy - drawH / 2 + offY;
 
-    ctx.save();
-    ctx.beginPath();
-    if (controls.popOut.checked) {
-      ctx.moveTo(0, 0);
-      ctx.lineTo(W, 0);
-      ctx.lineTo(W, cy);
-      ctx.arc(cx, cy, radius, 0, Math.PI, false);
-      ctx.lineTo(0, cy);
-    } else {
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    if (document.getElementById("autoCenterCheck").checked) {
+      const b = detectHeadBounds(cutObj);
+      const targetTop = controls.popOut.checked ? (cy - radius - radius * 0.06) : (cy - radius + radius * 0.08);
+      drawX = cx - b.centerX * baseFit * scale + offX;
+      drawY = targetTop - b.topY * baseFit * scale + offY;
     }
-    ctx.closePath();
-    ctx.clip();
 
-    ctx.drawImage(cutoutCanvas, drawX, drawY, drawW, drawH);
-    ctx.restore();
+    tCtx.save();
+    tCtx.beginPath();
+    if (controls.popOut.checked) {
+      tCtx.moveTo(0, 0); tCtx.lineTo(W, 0); tCtx.lineTo(W, cy);
+      tCtx.arc(cx, cy, radius, 0, Math.PI, false); tCtx.lineTo(0, cy);
+    } else {
+      tCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+    }
+    tCtx.closePath();
+    tCtx.clip();
+    tCtx.drawImage(cutObj, drawX, drawY, drawW, drawH);
+    tCtx.restore();
   }
 
-  controls.scale.addEventListener("input", () => { labels.scale.textContent = controls.scale.value + "%"; render(); });
+  const bW = parseInt(document.getElementById("borderWidthRange").value, 10);
+  if (bW > 0) {
+    tCtx.save();
+    tCtx.beginPath();
+    tCtx.arc(cx, cy, radius - bW / 2, 0, controls.popOut.checked ? Math.PI : Math.PI * 2, false);
+    tCtx.strokeStyle = document.getElementById("borderColor").value;
+    tCtx.lineWidth = bW;
+    tCtx.stroke();
+    tCtx.restore();
+  }
+}
+
+function render() {
+  if (!originalImg) return;
+  if (viewMode === "original") {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const r = Math.min(canvas.width / originalImg.naturalWidth, canvas.height / originalImg.naturalHeight);
+    ctx.drawImage(originalImg, (canvas.width - originalImg.naturalWidth * r) / 2, (canvas.height - originalImg.naturalHeight * r) / 2, originalImg.naturalWidth * r, originalImg.naturalHeight * r);
+    return;
+  }
+  drawAvatarToCanvas(canvas, originalImg, cutoutCanvas, false);
+}
+("input", () => { labels.scale.textContent = controls.scale.value + "%"; render(); });
   controls.offsetX.addEventListener("input", () => { labels.offsetX.textContent = controls.offsetX.value + " px"; render(); });
   controls.offsetY.addEventListener("input", () => { labels.offsetY.textContent = controls.offsetY.value + " px"; render(); });
   controls.circleSize.addEventListener("input", () => { labels.circleSize.textContent = controls.circleSize.value + "%"; render(); });
@@ -369,6 +402,62 @@
 
   document.getElementById("downloadPngBtn").addEventListener("click", () => downloadCanvas("png"));
   document.getElementById("downloadJpgBtn").addEventListener("click", () => downloadCanvas("jpeg"));
+
+  function bindHex(pId, hId) {
+  const p = document.getElementById(pId), h = document.getElementById(hId);
+  p.addEventListener("input", () => { h.value = p.value; render(); });
+  h.addEventListener("input", () => {
+    let v = h.value.trim(); if (!v.startsWith("#")) v = "#" + v;
+    if (/^#[0-9A-Fa-f]{6}$/.test(v)) { p.value = v; render(); }
+  });
+}
+bindHex("bgTopColor", "bgTopHex");
+bindHex("bgBottomColor", "bgBottomHex");
+bindHex("borderColor", "borderHex");
+
+document.getElementById("borderWidthRange").addEventListener("input", (e) => { document.getElementById("borderWidthVal").textContent = e.target.value + " px"; render(); });
+document.getElementById("innerShadowRange").addEventListener("input", (e) => { document.getElementById("innerShadowVal").textContent = e.target.value + " px"; render(); });
+document.getElementById("autoCenterCheck").addEventListener("change", render);
+
+let batchList = [];
+document.getElementById("batchFileInput").addEventListener("change", (e) => {
+  batchList = Array.from(e.target.files || []);
+  document.getElementById("batchFilesLabel").textContent = "Выбрано фото: " + batchList.length;
+});
+
+document.getElementById("runBatchBtn").addEventListener("click", async () => {
+  if (!batchList.length) { setStatus("error", "Выберите файлы для пакета"); return; }
+  const fmt = document.getElementById("batchFormatSelect").value;
+  const target = document.getElementById("batchTargetSelect").value;
+  const ext = fmt === "jpeg" ? "jpg" : "png", mime = fmt === "jpeg" ? "image/jpeg" : "image/png";
+
+  let dir = null;
+  if (target === "folder" && "showDirectoryPicker" in window) {
+    try { dir = await window.showDirectoryPicker({ mode: "readwrite" }); } catch (e) { setStatus("error", "Выбор папки отменён"); return; }
+  }
+  const zip = dir ? null : new JSZip();
+  const wCanvas = document.createElement("canvas"); wCanvas.width = 800; wCanvas.height = 800;
+
+  for (let i = 0; i < batchList.length; i++) {
+    const f = batchList[i];
+    const outName = f.name.replace(/\.[^/.]+$/, "") + "." + ext;
+    setStatus("loading", "Обработка " + (i + 1) + "/" + batchList.length + ": " + f.name);
+    const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+    const img = await loadImageSmart(dataUrl, false);
+    const cut = autoCutoutPortrait(img);
+    drawAvatarToCanvas(wCanvas, img, cut, fmt === "jpeg");
+    const blob = await new Promise((res) => wCanvas.toBlob(res, mime, 0.95));
+    if (dir) {
+      const fh = await dir.getFileHandle(outName, { create: true });
+      const wr = await fh.createWritable(); await wr.write(blob); await wr.close();
+    } else { zip.file(outName, blob); }
+  }
+  if (zip) {
+    const zBlob = await zip.generateAsync({ type: "blob" });
+    const a = document.createElement("a"); a.download = "speakers_avatars.zip"; a.href = URL.createObjectURL(zBlob); a.click();
+    setStatus("ready", "Готово! Скачан speakers_avatars.zip");
+  } else { setStatus("ready", "Готово! Все файлы сохранены в папку"); }
+});
 
   setStatus("ready", "Готов к работе");
 })();

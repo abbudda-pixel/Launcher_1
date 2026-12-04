@@ -492,19 +492,29 @@ input[type="color"] { width: 34px; height: 32px; border: 1px solid var(--border)
       </div>
 
       <div class="export-bar">
-        <span class="hint">Размер итогового файла: 800 × 800 px</span>
-        <div class="export-buttons">
-          <button class="btn btn-primary" id="reprocessBtn">Пересчитать вырезку</button>
-          <button class="btn btn-success" id="downloadPngBtn">Скачать PNG</button>
-          <button class="btn" id="downloadJpgBtn">Скачать JPEG</button>
-        </div>
-      </div>
+  <span class="hint" id="exportModeHint">Одиночный режим • 800 × 800 px</span>
+  <div class="row" id="singleExportGroup">
+    <button class="btn btn-success" id="downloadPngBtn">Скачать PNG</button>
+    <button class="btn" id="downloadJpgBtn">Скачать JPEG</button>
+  </div>
+  <div class="row" id="batchExportGroup" style="display: none;">
+    <select id="batchFormatSelect">
+      <option value="png">PNG (прозрачный)</option>
+      <option value="jpeg">JPEG (белый фон)</option>
+    </select>
+    <select id="batchTargetSelect">
+      <option value="folder">В папку</option>
+      <option value="zip">В ZIP-архив</option>
+    </select>
+    <button class="btn btn-success" id="runBatchBtn">Выгрузить все</button>
+  </div>
+</div>
+
     </div>
   </main>
 
 <script src="https://jsdelivr.net" crossorigin="anonymous"></script>
 <script src="https://jsdelivr.net"></script>
-<script src="app.js?v=6"></script>
-
+<script src="app.js?v=7"></script>
 </body>
 </html>

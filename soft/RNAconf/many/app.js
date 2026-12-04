@@ -329,41 +329,63 @@ function render() {
     if (url) processPortrait(url, true);
   });
 
+   let activeFiles = [];
+
+  function updateWorkspaceMode() {
+    const isBatch = activeFiles.length > 1;
+    document.getElementById("singleExportGroup").style.display = isBatch ? "none" : "flex";
+    document.getElementById("batchExportGroup").style.display = isBatch ? "flex" : "none";
+    document.getElementById("exportModeHint").textContent = isBatch
+      ? "Пакетный режим (" + activeFiles.length + " фото) • Настройте стиль по 1-му кадру"
+      : "Одиночный режим • 800 × 800 px";
+    document.getElementById("uploadLabelText").textContent = activeFiles.length > 0
+      ? "Выбрано файлов: " + activeFiles.length + " (нажмите, чтобы заменить)"
+      : "Выбрать 1 или несколько фото с устройства";
+  }
+
   document.getElementById("photoFileInput").addEventListener("change", (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    activeFiles = Array.from(e.target.files || []);
+    if (!activeFiles.length) return;
+    updateWorkspaceMode();
     const reader = new FileReader();
-    reader.onload = (ev) => processPortrait(ev.target.result, false);
-    reader.readAsDataURL(file);
+    reader.onload = (ev) => {
+      processPortrait(ev.target.result, false);
+      if (activeFiles.length > 1) {
+        setStatus("ready", "Пакет из " + activeFiles.length + " фото загружен (предпросмотр: " + activeFiles[0].name + ")");
+      }
+    };
+    reader.readAsDataURL(activeFiles[0]);
+  });
+
+  document.getElementById("loadPhotoUrlBtn").addEventListener("click", () => {
+    const url = document.getElementById("photoUrlInput").value.trim();
+    if (!url) return;
+    activeFiles = [];
+    updateWorkspaceMode();
+    processPortrait(url, true);
   });
 
   document.getElementById("loadBgUrlBtn").addEventListener("click", async () => {
     const url = document.getElementById("bgUrlInput").value.trim();
     if (!url) return;
-    try {
-      setStatus("loading", "Загрузка фона...");
-      customBgImg = await loadImageSmart(url, true);
-      render();
-      setStatus("ready", "Фон обновлён");
-    } catch (err) {
-      setStatus("error", err.message);
-    }
+    try { setStatus("loading", "Загрузка фона..."); customBgImg = await loadImageSmart(url, true); render(); setStatus("ready", "Фон обновлён"); } catch (err) { setStatus("error", err.message); }
   });
 
   document.getElementById("bgFileInput").addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = async (ev) => {
-      customBgImg = await loadImageSmart(ev.target.result, false);
-      render();
-    };
+    reader.onload = async (ev) => { customBgImg = await loadImageSmart(ev.target.result, false); render(); };
     reader.readAsDataURL(file);
   });
 
   document.getElementById("resetBgBtn").addEventListener("click", () => {
     customBgImg = null;
     document.getElementById("bgUrlInput").value = "";
+    document.getElementById("bgTopColor").value = "#f2f2f2";
+    document.getElementById("bgTopHex").value = "#f2f2f2";
+    document.getElementById("bgBottomColor").value = "#a6a6a6";
+    document.getElementById("bgBottomHex").value = "#a6a6a6";
     render();
   });
 
@@ -372,92 +394,73 @@ function render() {
   tabResult.addEventListener("click", () => { viewMode = "result"; tabResult.classList.add("active"); tabOriginal.classList.remove("active"); render(); });
   tabOriginal.addEventListener("click", () => { viewMode = "original"; tabOriginal.classList.add("active"); tabResult.classList.remove("active"); render(); });
 
-  document.getElementById("reprocessBtn").addEventListener("click", () => {
+  function downloadSingle(format) {
     if (!originalImg) return;
-    cutoutCanvas = autoCutoutPortrait(originalImg);
-    render();
-    setStatus("ready", "Пересчёт выполнен");
-  });
-
-  function downloadCanvas(format) {
-    if (!originalImg) return;
-    const prevMode = viewMode;
-    viewMode = "result";
-    const prevOuter = controls.outerBg.checked;
-    if (format === "jpeg" && !prevOuter) controls.outerBg.checked = true;
-    render();
-    try {
-      const mime = format === "jpeg" ? "image/jpeg" : "image/png";
-      const link = document.createElement("a");
-      link.download = "speaker-avatar." + (format === "jpeg" ? "jpg" : "png");
-      link.href = canvas.toDataURL(mime, 0.95);
-      link.click();
-    } catch (e) {
-      setStatus("error", "Ошибка сохранения файла: " + e.message);
-    }
-    controls.outerBg.checked = prevOuter;
-    viewMode = prevMode;
-    render();
+    const temp = document.createElement("canvas");
+    temp.width = 800; temp.height = 800;
+    drawAvatarToCanvas(temp, originalImg, cutoutCanvas, format === "jpeg");
+    const mime = format === "jpeg" ? "image/jpeg" : "image/png";
+    const link = document.createElement("a");
+    const baseName = activeFiles.length === 1 ? activeFiles[0].name.replace(/\.[^/.]+$/, "") : "speaker-avatar";
+    link.download = baseName + "." + (format === "jpeg" ? "jpg" : "png");
+    link.href = temp.toDataURL(mime, 0.95);
+    link.click();
   }
 
-  document.getElementById("downloadPngBtn").addEventListener("click", () => downloadCanvas("png"));
-  document.getElementById("downloadJpgBtn").addEventListener("click", () => downloadCanvas("jpeg"));
+  document.getElementById("downloadPngBtn").addEventListener("click", () => downloadSingle("png"));
+  document.getElementById("downloadJpgBtn").addEventListener("click", () => downloadSingle("jpeg"));
 
   function bindHex(pId, hId) {
-  const p = document.getElementById(pId), h = document.getElementById(hId);
-  p.addEventListener("input", () => { h.value = p.value; render(); });
-  h.addEventListener("input", () => {
-    let v = h.value.trim(); if (!v.startsWith("#")) v = "#" + v;
-    if (/^#[0-9A-Fa-f]{6}$/.test(v)) { p.value = v; render(); }
+    const p = document.getElementById(pId), h = document.getElementById(hId);
+    p.addEventListener("input", () => { h.value = p.value; render(); });
+    h.addEventListener("input", () => {
+      let v = h.value.trim(); if (!v.startsWith("#")) v = "#" + v;
+      if (/^#[0-9A-Fa-f]{6}$/.test(v)) { p.value = v; render(); }
+    });
+  }
+  bindHex("bgTopColor", "bgTopHex");
+  bindHex("bgBottomColor", "bgBottomHex");
+  bindHex("borderColor", "borderHex");
+
+  document.getElementById("borderWidthRange").addEventListener("input", (e) => { document.getElementById("borderWidthVal").textContent = e.target.value + " px"; render(); });
+  document.getElementById("innerShadowRange").addEventListener("input", (e) => { document.getElementById("innerShadowVal").textContent = e.target.value + " px"; render(); });
+  document.getElementById("autoCenterCheck").addEventListener("change", render);
+
+  document.getElementById("runBatchBtn").addEventListener("click", async () => {
+    if (activeFiles.length < 2) return;
+    const fmt = document.getElementById("batchFormatSelect").value;
+    const target = document.getElementById("batchTargetSelect").value;
+    const ext = fmt === "jpeg" ? "jpg" : "png", mime = fmt === "jpeg" ? "image/jpeg" : "image/png";
+
+    let dir = null;
+    if (target === "folder" && "showDirectoryPicker" in window) {
+      try { dir = await window.showDirectoryPicker({ mode: "readwrite" }); } catch (e) { setStatus("error", "Выбор папки отменён"); return; }
+    }
+    const zip = dir ? null : new JSZip();
+    const wCanvas = document.createElement("canvas"); wCanvas.width = 800; wCanvas.height = 800;
+
+    for (let i = 0; i < activeFiles.length; i++) {
+      const f = activeFiles[i];
+      const outName = f.name.replace(/\.[^/.]+$/, "") + "." + ext;
+      setStatus("loading", "Обработка " + (i + 1) + "/" + activeFiles.length + ": " + f.name);
+      const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+      const img = await loadImageSmart(dataUrl, false);
+      const cut = autoCutoutPortrait(img);
+      drawAvatarToCanvas(wCanvas, img, cut, fmt === "jpeg");
+      const blob = await new Promise((res) => wCanvas.toBlob(res, mime, 0.95));
+      if (dir) {
+        const fh = await dir.getFileHandle(outName, { create: true });
+        const wr = await fh.createWritable(); await wr.write(blob); await wr.close();
+      } else { zip.file(outName, blob); }
+    }
+    if (zip) {
+      const zBlob = await zip.generateAsync({ type: "blob" });
+      const a = document.createElement("a"); a.download = "speakers_avatars.zip"; a.href = URL.createObjectURL(zBlob); a.click();
+      setStatus("ready", "Готово! Скачан архив speakers_avatars.zip (" + activeFiles.length + " файлов)");
+    } else {
+      setStatus("ready", "Готово! Все " + activeFiles.length + " файлов сохранены в выбранную папку");
+    }
   });
-}
-bindHex("bgTopColor", "bgTopHex");
-bindHex("bgBottomColor", "bgBottomHex");
-bindHex("borderColor", "borderHex");
-
-document.getElementById("borderWidthRange").addEventListener("input", (e) => { document.getElementById("borderWidthVal").textContent = e.target.value + " px"; render(); });
-document.getElementById("innerShadowRange").addEventListener("input", (e) => { document.getElementById("innerShadowVal").textContent = e.target.value + " px"; render(); });
-document.getElementById("autoCenterCheck").addEventListener("change", render);
-
-let batchList = [];
-document.getElementById("batchFileInput").addEventListener("change", (e) => {
-  batchList = Array.from(e.target.files || []);
-  document.getElementById("batchFilesLabel").textContent = "Выбрано фото: " + batchList.length;
-});
-
-document.getElementById("runBatchBtn").addEventListener("click", async () => {
-  if (!batchList.length) { setStatus("error", "Выберите файлы для пакета"); return; }
-  const fmt = document.getElementById("batchFormatSelect").value;
-  const target = document.getElementById("batchTargetSelect").value;
-  const ext = fmt === "jpeg" ? "jpg" : "png", mime = fmt === "jpeg" ? "image/jpeg" : "image/png";
-
-  let dir = null;
-  if (target === "folder" && "showDirectoryPicker" in window) {
-    try { dir = await window.showDirectoryPicker({ mode: "readwrite" }); } catch (e) { setStatus("error", "Выбор папки отменён"); return; }
-  }
-  const zip = dir ? null : new JSZip();
-  const wCanvas = document.createElement("canvas"); wCanvas.width = 800; wCanvas.height = 800;
-
-  for (let i = 0; i < batchList.length; i++) {
-    const f = batchList[i];
-    const outName = f.name.replace(/\.[^/.]+$/, "") + "." + ext;
-    setStatus("loading", "Обработка " + (i + 1) + "/" + batchList.length + ": " + f.name);
-    const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
-    const img = await loadImageSmart(dataUrl, false);
-    const cut = autoCutoutPortrait(img);
-    drawAvatarToCanvas(wCanvas, img, cut, fmt === "jpeg");
-    const blob = await new Promise((res) => wCanvas.toBlob(res, mime, 0.95));
-    if (dir) {
-      const fh = await dir.getFileHandle(outName, { create: true });
-      const wr = await fh.createWritable(); await wr.write(blob); await wr.close();
-    } else { zip.file(outName, blob); }
-  }
-  if (zip) {
-    const zBlob = await zip.generateAsync({ type: "blob" });
-    const a = document.createElement("a"); a.download = "speakers_avatars.zip"; a.href = URL.createObjectURL(zBlob); a.click();
-    setStatus("ready", "Готово! Скачан speakers_avatars.zip");
-  } else { setStatus("ready", "Готово! Все файлы сохранены в папку"); }
-});
 
   setStatus("ready", "Готов к работе");
 })();

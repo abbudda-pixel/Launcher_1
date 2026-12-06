@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>PPTX из лендинга</title>
+<script src="pptxgen.bundle.js"></script>
+<style>
+body{font-family:sans-serif;background:#0f172a;color:#fff;max-width:700px;margin:30px auto;padding:20px}
+textarea,input{width:100%;box-sizing:border-box;background:#1e293b;color:#fff;border:1px solid #475569;border-radius:6px;padding:10px;margin:6px 0 12px}
+textarea{height:130px;font-family:monospace;font-size:12px}
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0}
+input[type=color]{height:40px;padding:2px;cursor:pointer}
+button{background:#00e5ff;color:#0f172a;border:none;padding:12px;border-radius:6px;font-weight:700;cursor:pointer;width:100%;margin-top:8px}
+</style>
+</head>
+<body>
+<h3>1. Вставьте HTML-код сайта (Ctrl+U -> Ctrl+A -> Ctrl+C)</h3>
+<textarea id="src" placeholder="Вставьте исходный код лендинга..."></textarea>
+<button onclick="parse()">Разобрать дизайн</button>
+
+<div id="ui" style="display:none;margin-top:20px">
+<h3>2. Проверьте палитру и заголовки</h3>
+<div class="row">
+<div>Фон<input type="color" id="bg" value="#0a0f1d"></div>
+<div>Блоки<input type="color" id="card" value="#161f33"></div>
+<div>Акцент<input type="color" id="acc" value="#00e5ff"></div>
+<div>Текст<input type="color" id="txt" value="#ffffff"></div>
+</div>
+Заголовок<input type="text" id="t1">
+Подзаголовок<input type="text" id="t2">
+Шрифт<input type="text" id="fnt" value="Arial">
+<button onclick="save()">Скачать шаблон (.pptx)</button>
+</div>
+
+<script>
+let h2s = [];
+function parse() {
+  const html = document.getElementById('src').value;
+  if (!html.trim()) return alert('Вставьте код страницы');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  document.getElementById('t1').value = (doc.querySelector('h1') || doc.querySelector('title') || {textContent:'Заголовок'}).textContent.trim();
+  document.getElementById('t2').value = (doc.querySelector('meta[name=description]') || {content:'Подзаголовок презентации'}).content;
+  h2s = Array.from(doc.querySelectorAll('h2,h3')).map(e => e.textContent.trim()).filter(Boolean);
+
+  const hex = (html.match(/#[0-9a-fA-F]{6}\b/g) || []).map(c => c.toLowerCase()).filter(c => c !== '#ffffff' && c !== '#000000');
+  const freq = {}; hex.forEach(c => freq[c] = (freq[c] || 0) + 1);
+  const top = Object.keys(freq).sort((a,b) => freq[b] - freq[a]);
+  const dark = /#0[0-9a-f]{5}|#1[0-9a-f]{5}|slate-9|black/i.test(html);
+  const f = html.match(/family=([^:&"'+]+)/);
+
+  if (top.length) document.getElementById('acc').value = top.shift();
+  document.getElementById('bg').value = dark ? '#0a0f1d' : '#ffffff';
+  document.getElementById('card').value = dark ? '#161f33' : '#f1f5f9';
+  document.getElementById('txt').value = dark ? '#ffffff' : '#0f172a';
+  if (f) document.getElementById('fnt').value = decodeURIComponent(f.pop()).replace(/\+/g,' ');
+  document.getElementById('ui').style.display = 'block';
+}
+
+function save() {
+  if (typeof PptxGenJS === 'undefined') return alert('Положите файл pptxgen.bundle.js в ту же папку, где лежит этот HTML!');
+  const p = new PptxGenJS();
+  p.layout = 'LAYOUT_WIDE';
+  const bg = document.getElementById('bg').value.slice(1);
+  const card = document.getElementById('card').value.slice(1);
+  const acc = document.getElementById('acc').value.slice(1);
+  const txt = document.getElementById('txt').value.slice(1);
+  const f = document.getElementById('fnt').value || 'Arial';
+
+  const s1 = p.addSlide(); s1.background = {color: bg};
+  s1.addShape(p.ShapeType.rect, {x:0, y:0, w:0.3, h:'100%', fill:{color:acc}});
+  s1.addText(document.getElementById('t1').value, {x:1, y:2, w:11, h:2, fontSize:36, bold:true, color:txt, fontFace:f});
+  s1.addText(document.getElementById('t2').value, {x:1, y:4.2, w:10, h:1.5, fontSize:18, color:acc, fontFace:f});
+
+  const s2 = p.addSlide(); s2.background = {color: bg};
+  s2.addText(h2s.shift() || 'Разделы', {x:0.8, y:0.6, w:11, h:0.8, fontSize:28, bold:true, color:txt, fontFace:f});
+  [0.8, 4.85, 8.9].forEach(x => {
+    s2.addShape(p.ShapeType.roundRect, {x:x, y:1.8, w:3.6, h:4.5, fill:{color:card}});
+    s2.addText(h2s.shift() || 'Блок', {x:x+0.2, y:2.1, w:3.2, h:1, fontSize:18, bold:true, color:acc, fontFace:f});
+    s2.addText('Текст блока для редактирования', {x:x+0.2, y:3.3, w:3.2, h:2.5, fontSize:14, color:txt, fontFace:f});
+  });
+
+  const s3 = p.addSlide(); s3.background = {color: acc};
+  s3.addText(h2s.shift() || 'Ключевой тезис', {x:1, y:2.5, w:11.3, h:2, fontSize:36, bold:true, color:bg, align:'center', fontFace:f});
+
+  p.writeFile({fileName: 'Landing_Template.pptx'});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Event OS — Презентация продукта</title>
+<link rel="icon" type="image/png" href="https://avatars.githubusercontent.com/u/359620157?s=400&u=84b1bd4d3001501bb98b57bb8617163ac41f11e6&v=4">
+<style>
+:root{
+  --bg:#1e2762;
+  --s:#263175;
+  --sh:#2f3c8c;
+  --b:#3b499e;
+  --t:#f1f5f9;
+  --m:#a5b4fc;
+  --a:#38bdf8;
+  --biz:#fbbf24;
+  --ok:#34d399;
+  --red:#f87171;
+  --r:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg);
+  color:var(--t);
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.topbar{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:14px 28px;
+  border-bottom:1px solid var(--b);
+  background:rgba(30,39,98,0.95);
+  flex-shrink:0;
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{width:28px;height:28px;border-radius:50%;border:1px solid var(--a)}
+.dt{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:var(--a);font-weight:700}
+.slide-counter{
+  background:var(--s);
+  border:1px solid var(--b);
+  padding:5px 12px;
+  border-radius:7px;
+  font-size:12px;
+  color:var(--m);
+  font-weight:600;
+}
+.deck{
+  flex:1;
+  position:relative;
+  max-width:1200px;
+  width:100%;
+  margin:0 auto;
+  padding:28px 24px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.slide{
+  display:none;
+  width:100%;
+  animation:fade .25s ease;
+}
+.slide.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.kicker{
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:1.5px;
+  color:var(--a);
+  font-weight:700;
+  margin-bottom:8px;
+}
+h1{font-size:38px;font-weight:700;line-height:1.18;margin-bottom:14px}
+h2{font-size:28px;font-weight:700;line-height:1.25;margin-bottom:18px}
+.lead{font-size:17px;color:var(--m);max-width:860px;margin-bottom:26px}
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.grid-5{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.card{
+  background:var(--s);
+  border:1px solid var(--b);
+  border-radius:var(--r);
+  padding:16px;
+  transition:.15s;
+}
+.card:hover{background:var(--sh);border-color:var(--a)}
+.c-biz{border-left:3px solid var(--biz)}
+.c-ok{border-left:3px solid var(--ok)}
+.c-sky{border-left:3px solid var(--a)}
+.c-red{border-left:3px solid var(--red)}
+.card-title{font-size:16px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.card-desc{font-size:13.5px;color:var(--m);line-height:1.45}
+.ico{
+  width:32px;height:32px;border-radius:8px;
+  background:rgba(56,189,248,.16);color:var(--a);
+  display:inline-flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:13px;flex-shrink:0;
+}
+.c-biz .ico{background:rgba(251,191,36,.15);color:var(--biz)}
+.c-ok .ico{background:rgba(52,211,153,.15);color:var(--ok)}
+.c-red .ico{background:rgba(248,113,113,.15);color:var(--red)}
+.tag{
+  display:inline-block;
+  font-size:11px;
+  background:var(--bg);
+  color:var(--a);
+  padding:3px 8px;
+  border-radius:5px;
+  border:1px solid var(--b);
+  margin:4px 4px 0 0;
+  font-weight:600;
+}
+.tag-biz{color:var(--biz)}
+.tag-ok{color:var(--ok)}
+.tag-red{color:var(--red)}
+.metric{font-size:28px;font-weight:700;color:var(--a);margin-bottom:4px}
+.metric.biz{color:var(--biz)}
+.metric.ok{color:var(--ok)}
+ul.clean{list-style:none;margin-top:10px}
+ul.clean li{
+  padding:6px 0 6px 16px;
+  position:relative;
+  font-size:13.5px;
+  color:var(--t);
+  border-bottom:1px solid rgba(59,73,158,0.45);
+}
+ul.clean li:last-child{border-bottom:none}
+ul.clean li::before{
+  content:"";width:6px;height:6px;border-radius:50%;
+  background:var(--a);position:absolute;left:0;top:13px;
+}
+ul.clean.red-dots li::before{background:var(--red)}
+.controls{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:12px 28px;
+  border-top:1px solid var(--b);
+  background:var(--s);
+  flex-shrink:0;
+}
+.nav-btns{display:flex;gap:8px}
+.btn{
+  background:var(--bg);
+  border:1px solid var(--b);
+  color:var(--t);
+  padding:8px 16px;
+  border-radius:7px;
+  cursor:pointer;
+  font-weight:600;
+  font-size:13px;
+  transition:.15s;
+}
+.btn:hover{border-color:var(--a);background:var(--sh)}
+.btn-primary{background:var(--a);color:#0f172a;border-color:var(--a)}
+.btn-primary:hover{background:#7dd3fc}
+.dots{display:flex;gap:6px}
+.dot{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--b);cursor:pointer;transition:.15s;
+}
+.dot.on{background:var(--a);width:22px;border-radius:4px}
+@media(max-width:960px){
+  .grid-2,.grid-3,.grid-4,.grid-5{grid-template-columns:1fr}
+  body{overflow-y:auto;height:auto}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <img src="https://avatars.githubusercontent.com/u/359620157?s=400&u=84b1bd4d3001501bb98b57bb8617163ac41f11e6&v=4" alt="Logo">
+    <div>
+      <div class="dt">EVENT OS // WORKSPACE SUITE</div>
+      <div style="font-size:13px;font-weight:600">Операционная система управления деловым форумом</div>
+    </div>
+  </div>
+  <div class="slide-counter" id="counter">Слайд 1 / 9</div>
+</div>
+
+<div class="deck">
+
+  <!-- СЛАЙД 1 -->
+  <div class="slide active">
+    <div class="kicker">Единый цифровой контур мероприятия</div>
+    <h1>Event OS: 10 приложений для полного контроля делового форума</h1>
+    <p class="lead">От верстки деловой программы и пакетной обработки фото спикеров до синхронизации таймингов в залах и тепловой аналитики для спонсоров.</p>
+    <div class="grid-5">
+      <div class="card c-biz"><div class="card-title"><span class="ico">01</span>Трекер</div><div class="card-desc">Мониторинг изменений программы на сайте</div></div>
+      <div class="card c-biz"><div class="card-title"><span class="ico">02</span>Uploader</div><div class="card-desc">Автозагрузчик повестки на сайт форума</div></div>
+      <div class="card c-biz"><div class="card-title"><span class="ico">03</span>Photo AI</div><div class="card-desc">Автообработка фото спикера под бренд</div></div>
+      <div class="card c-biz"><div class="card-title"><span class="ico">04</span>Batch Photo</div><div class="card-desc">Пакетная ретушь и кроп сотен фото</div></div>
+      <div class="card c-biz"><div class="card-title"><span class="ico">05</span>Pre-Event</div><div class="card-desc">Дашборд готовности к запуску форума</div></div>
+      <div class="card c-sky"><div class="card-title"><span class="ico">06</span>Live Desk</div><div class="card-desc">Дашборд продюсера в день события</div></div>
+      <div class="card c-sky"><div class="card-title"><span class="ico">07</span>Stage Timer</div><div class="card-desc">Таймер: пультовая + модератор + экран</div></div>
+      <div class="card c-sky"><div class="card-title"><span class="ico">08</span>Multi-Timer</div><div class="card-desc">Контроль всех параллельных залов</div></div>
+      <div class="card c-ok"><div class="card-title"><span class="ico">09</span>Hall HeatMap</div><div class="card-desc">Тепловая карта посещаемости сессий</div></div>
+      <div class="card c-ok"><div class="card-title"><span class="ico">10</span>Stream Map</div><div class="card-desc">Heatmap просмотров онлайн-эфира</div></div>
+    </div>
+  </div>
+
+  <!-- СЛАЙД 2 -->
+  <div class="slide">
+    <div class="kicker">Проблематика рынка</div>
+    <h2>Почему продакшен теряет бюджет и нервы на каждом форуме</h2>
+    <p class="lead">Даже крупные конференции до сих пор собираются вручную на стыке Excel, мессенджеров и разрозненных сервисов.</p>
+    <div class="grid-3">
+      <div class="card c-biz">
+        <div class="metric biz">40% времени</div>
+        <div class="card-title">Рутина контента и сайта</div>
+        <div class="card-desc">Бесконечные правки тем в программе, ручной перенос на сайт, разнобой в размерах и фонах фотографий спикеров вплоть до ночи перед открытием.</div>
+      </div>
+      <div class="card c-sky">
+        <div class="metric">Срыв сетки</div>
+        <div class="card-title">Расфокус в день мероприятия</div>
+        <div class="card-desc">Пультовая, модератор на сцене и главный продюсер живут в разных чатах. Задержка в одном зале ломает расписание VIP-спикеров в другом.</div>
+      </div>
+      <div class="card c-ok">
+        <div class="metric ok">Слепая зона</div>
+        <div class="card-title">Слабая аналитика для спонсоров</div>
+        <div class="card-desc">После форума у организатора есть только сухая регистрация, но нет наглядной карты вовлеченности: на каких минутах аудитория уходила или вовлекалась.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- СЛАЙД 3 -->
+  <div class="slide">
+    <div class="kicker">Архитектура решения</div>
+    <h2>3 контура управления вместо 10 разрозненных таблиц</h2>
+    <p class="lead">Все приложения объединены в единый рабочий стол продюсера и закрывают полный жизненный цикл события.</p>
+    <div class="grid-3">
+      <div class="card c-biz">
+        <span class="tag tag-biz">ЭТАП 1 // PRE-EVENT</span>
+        <div class="card-title" style="margin-top:10px">Подготовка и контент</div>
+        <ul class="clean">
+          <li>Дашборд подготовки к форуму</li>
+          <li>Трекер обновлений программы на сайте</li>
+          <li>Автозагрузчик программы на сайт</li>
+          <li>Одиночная и пакетная обработка фото</li>
+        </ul>
+      </div>
+      <div class="card c-sky">
+        <span class="tag">ЭТАП 2 // LIVE-EVENT</span>
+        <div class="card-title" style="margin-top:10px">Управление в день Х</div>
+        <ul class="clean">
+          <li>Дашборд продюсера (пульс площадки)</li>
+          <li>Синхронный таймер сессии (сцена/пульт)</li>
+          <li>Мульти-таймер параллельных потоков</li>
+          <li>Контроль отклонений от тайминга</li>
+        </ul>
+      </div>
+      <div class="card c-ok">
+        <span class="tag tag-ok">ЭТАП 3 // POST-EVENT</span>
+        <div class="card-title" style="margin-top:10px">Аналитика и монетизация</div>
+        <ul class="clean">
+          <li>Heatmap посещаемости офлайн-сессий</li>
+          <li>Heatmap просмотров онлайн-трансляции</li>
+          <li>Выявление пиков интереса и оттока</li>
+          <li>Визуальные отчеты для спонсоров</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- СЛАЙД 4 -->
+  <div class="slide">
+    <div class="kicker">Модуль 1 // Pre-Event Automation</div>
+    <h2>Контент-конвейер: сайт и спикеры без ручной верстки</h2>
+    <p class="lead">Заменяет ручной труд контент-менеджера и дизайнера при подготовке и горящих правках программы.</p>
+    <div class="grid-2">
+      <div class="card c-biz">
+        <div class="card-title"><span class="ico">1</span>Дашборд подготовки к форуму</div>
+        <div class="card-desc">Единый статус-трекер готовности залов, подтверждения спикеров, презентаций и дедлайнов команды.</div>
+      </div>
+      <div class="card c-biz">
+        <div class="card-title"><span class="ico">2</span>Трекер обновлений программы</div>
+        <div class="card-desc">Автоматически фиксирует любые изменения в расписании на сайте, подсвечивает дифф (что, где и когда поменялось).</div>
+      </div>
+      <div class="card c-biz">
+        <div class="card-title"><span class="ico">3</span>Автозагрузчик программы (Agenda Uploader)</div>
+        <div class="card-desc">Мгновенная публикация и обновление сетки выступлений на сайте форума без ручной переверстки блоков.</div>
+      </div>
+      <div class="card c-biz">
+        <div class="card-title"><span class="ico">4</span>Автообработка фото (Одиночная + Пакетная)</div>
+        <div class="card-desc">Приведение 1 или 200 фотографий спикеров к единому стандарту форума (кроп, свет, фон, формат под сайт) за секунды.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- СЛАЙД 5 -->
+  <div class="slide">
+    <div class="kicker">Модуль 2 // Live Control Room</div>
+    <h2>Центр управления полетами в день мероприятия</h2>
+    <p class="lead">Продюсер, модератор на сцене и звукорежиссер в пультовой работают в едином информационном поле.</p>
+    <div class="grid-3">
+      <div class="card c-sky">
+        <div class="card-title"><span class="ico">LIVE</span>Дашборд продюсера</div>
+        <div class="card-desc">Главный экран контроля событий в день форума: статусы готовности сессий, критические алерты, чек-поинты по площадке в реальном времени.</div>
+        <div style="margin-top:10px"><span class="tag">Real-time</span><span class="tag">Контроль рисков</span></div>
+      </div>
+      <div class="card c-sky">
+        <div class="card-title"><span class="ico">00:00</span>Таймер сессии (3 роли)</div>
+        <div class="card-desc">Синхронизированный таймер для пультовой, планшета модератора и экрана спикера. Сообщения спикеру без выхода на сцену и визуальная индикация перебора времени.</div>
+        <div style="margin-top:10px"><span class="tag">Пультовая</span><span class="tag">Модератор</span><span class="tag">Продюсер</span></div>
+      </div>
+      <div class="card c-sky">
+        <div class="card-title"><span class="ico">ALL</span>Таймер параллельных сессий</div>
+        <div class="card-desc">Единая матрица всех залов форума на одном экране. Мгновенно видно, какой поток идет в графике, а где нужно ускорить дискуссию.</div>
+        <div style="margin-top:10px"><span class="tag">Мульти-поток</span><span class="tag">Синхронизация</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- СЛАЙД 6 -->
+  <div class="slide">
+    <div class="kicker">Модуль 3 // Data & Analytics</div>
+    <h2>Тепловые карты вовлеченности: офлайн и онлайн</h2>
+    <p class="lead">Превращаем ход конференции в измеримые данные для программного директора и коммерческого отдела.</p>
+    <div class="grid-2">
+      <div class="card c-ok">
+        <span class="tag tag-ok">ОФЛАЙН-ПЛОЩАДКА</span>
+        <div class="card-title" style="margin-top:10px">Heatmap посещаемости сессий форума</div>
+        <div class="card-desc">Визуальная карта заполняемости залов по слотам и трекам. Показывает реальный интерес аудитории к темам и спикерам, а не просто количество выданных бейджей.</div>
+        <ul class="clean">
+          <li>Сравнение параллельных потоков между собой</li>
+          <li>Выявление «провальных» и «пиковых» слотов</li>
+          <li>Аргументация для продажи спонсорских слотов на следующий год</li>
+        </ul>
+      </div>
+      <div class="card c-ok">
+        <span class="tag tag-ok">ОНЛАЙН-ТРАНСЛЯЦИЯ</span>
+        <div class="card-title" style="margin-top:10px">Heatmap просмотров онлайн-конференции</div>
+        <div class="card-desc">Поминутная динамика удержания зрителей в эфире. Фиксирует моменты притока аудитории и точки, на которых зрители закрывают трансляцию.</div>
+        <ul class="clean">
+          <li>Оценка реальной эффективности каждого спикера</li>
+          <li>Точные цифры охвата и глубины просмотра для партнеров</li>
+          <li>База для формирования сильной программы будущего форума</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- СЛАЙД 7 -->
+  <div class="slide">
+    <div class="kicker">Бизнес-эффект (ROI)</div>
+    <h2>Что получает собственник и продюсер после внедрения</h2>
+    <div class="grid-2">
+      <div class="card c-biz">
+        <div class="card-title">Было (ручное управление)</div>
+        <ul class="clean">
+          <li>2–3 специалиста тратят дни на правки сайта и ретушь фото</li>
+          <li>Высокий риск человеческой ошибки при обновлении расписания</li>
+          <li>Потеря времени на переписки между залами и пультовой</li>
+          <li>Отчеты для спонсоров собираются вручную «на коленке»</li>
+        </ul>
+      </div>
+      <div class="card c-ok">
+        <div class="card-title">Стало с Event OS</div>
+        <ul class="clean">
+          <li><strong>Экономия до 70% ресурсов</strong> на контент-продакшен и верстку</li>
+          <li><strong>Нулевой рассинхрон:</strong> сайт, таймеры и дашборд связаны</li>
+          <li><strong>Управляемый эфир:</strong> продюсер контролирует все залы в 1 окне</li>
+          <li><strong>Рост чека спонсоров</strong> за счет прозрачной тепловой аналитики</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- СЛАЙД 8 (ОБНОВЛЕННЫЙ: 4 СЦЕНАРИЯ С ДОБАВЛЕННЫМ КРАСНЫМ БЛОКОМ СЦЕНАРИЙ 3) -->
+  <div class="slide">
+    <div class="kicker">Живая демонстрация // Ценность в действии</div>
+    <h2>Переходим в интерфейс Workspace: 4 сценария работы</h2>
+    <p class="lead">Посмотрим в реальном времени, как связка модулей закрывает задачи продакшена, эфира, аналитики и монетизации.</p>
+    <div class="grid-4">
+      <div class="card c-biz">
+        <span class="tag tag-biz">01 // CONTENT</span>
+        <div class="card-title" style="margin-top:8px">Сценарий 1: Контент</div>
+        <div class="card-desc">Пакетная обработка фото спикеров + проверка обновлений программы на сайте за 30 секунд.</div>
+        <ul class="clean">
+          <li>Единый стиль карточек без дизайнера</li>
+          <li>Авто-дифф правок расписания</li>
+        </ul>
+      </div>
+      <div class="card c-sky">
+        <span class="tag">02 // LIVE</span>
+        <div class="card-title" style="margin-top:8px">Сценарий 2: Эфир</div>
+        <div class="card-desc">Управление таймингом параллельных залов и дашборд продюсера в режиме Live.</div>
+        <ul class="clean">
+          <li>Синхрон сцена — пульт — модератор</li>
+          <li>Контроль сетки без срыва слотов</li>
+        </ul>
+      </div>
+      <div class="card c-ok">
+        <span class="tag tag-ok">03 // ANALYTICS</span>
+        <div class="card-title" style="margin-top:8px">Сценарий 3: Аналитика</div>
+        <div class="card-desc">Разбор тепловых карт посещаемости залов и удержания зрителей трансляции.</div>
+        <ul class="clean">
+          <li>Пики интереса по минутам и темам</li>
+          <li>Объективный рейтинг спикеров</li>
+        </ul>
+      </div>
+      <div class="card c-red">
+        <span class="tag tag-red">04 // MONETIZATION</span>
+        <div class="card-title" style="margin-top:8px">Сценарий 4: Партнёры</div>
+        <div class="card-desc">Повышение ценности для спонсоров и конструктор гибких партнёрских пакетов.</div>
+        <ul class="clean red-dots">
+          <li>Доказанный охват слотов по Heatmap</li>
+          <li>Сегментация пакетов под «горячие» часы</li>
+          <li>Новые цифровые опции для спонсоров</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- СЛАЙД 9 -->
+  <div class="slide">
+    <div class="kicker">Модели сотрудничества</div>
+    <h2>Гибкие форматы внедрения под задачи вашего бизнеса</h2>
+    <p class="lead">Доступны как проектные лицензии под конкретный форум, так и полная интеграция в контур компании.</p>
+    <div class="grid-3">
+      <div class="card c-biz">
+        <span class="tag tag-biz">SINGLE EVENT</span>
+        <div class="card-title" style="margin-top:10px">Лицензия на 1 форум</div>
+        <div class="card-desc">Полный доступ ко всем 10 приложениям на период подготовки, проведения и аналитики одного мероприятия.</div>
+        <ul class="clean">
+          <li>Настройка под структуру вашего сайта</li>
+          <li>Сопровождение в день форума</li>
+          <li>Окупается за счет экономии на верстке и ретуши</li>
+        </ul>
+      </div>
+      <div class="card c-sky">
+        <span class="tag">ANNUAL PRO // WHITE LABEL</span>
+        <div class="card-title" style="margin-top:10px">Годовой контур / Агентствам</div>
+        <div class="card-desc">Безлимитное количество форумов в год и брендирование интерфейса под ваш логотип и домен.</div>
+        <ul class="clean">
+          <li>Собственная цифровая платформа для клиентов</li>
+          <li>Единая база спикеров и аналитики</li>
+          <li>Приоритетная доработка модулей</li>
+        </ul>
+      </div>
+      <div class="card c-ok">
+        <span class="tag tag-ok">ENTERPRISE BUYOUT</span>
+        <div class="card-title" style="margin-top:10px">Выкуп продукта (IP)</div>
+        <div class="card-desc">Передача исходного кода, архитектуры и прав на использование системы внутри вашей экосистемы.</div>
+        <ul class="clean">
+          <li>Полная независимость и безопасность данных</li>
+          <li>Онбординг вашей технической команды</li>
+          <li>Готовый продукт без затрат на R&D с нуля</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="controls">
+  <div style="font-size:12px;color:var(--m)">Навигация: клавиши ← → или кнопки</div>
+  <div class="dots" id="dots"></div>
+  <div class="nav-btns">
+    <button class="btn" onclick="go(-1)">← Назад</button>
+    <button class="btn btn-primary" onclick="go(1)">Далее →</button>
+  </div>
+</div>
+
+<script>
+const slides = document.querySelectorAll('.slide');
+const dotsWrap = document.getElementById('dots');
+const counter = document.getElementById('counter');
+let cur = 0;
+
+slides.forEach((_, i) => {
+  const d = document.createElement('div');
+  d.className = 'dot' + (i === 0 ? ' on' : '');
+  d.onclick = () => show(i);
+  dotsWrap.appendChild(d);
+});
+
+function show(n) {
+  cur = (n + slides.length) % slides.length;
+  slides.forEach((s, i) => s.classList.toggle('active', i === cur));
+  document.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('on', i === cur));
+  counter.textContent = `Слайд ${cur + 1} / ${slides.length}`;
+}
+
+function go(dir) { show(cur + dir); }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ') go(1);
+  if (e.key === 'ArrowLeft') go(-1);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Пакетный PDF-компрессор</title>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    :root {
+      --primary: #e5322d;
+      --primary-hover: #c92621;
+      --bg: #f5f6fa;
+      --card: #ffffff;
+      --text: #2d3436;
+      --muted: #636e72;
+      --border: #dfe6e9;
+      --success: #00b894;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 980px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 24px; }
+    header h1 { margin: 0 0 8px; font-size: 28px; }
+    header p { margin: 0; color: var(--muted); }
+    .dropzone {
+      background: var(--card); border: 2px dashed var(--primary); border-radius: 14px;
+      padding: 36px 20px; text-align: center; cursor: pointer; transition: 0.2s;
+    }
+    .dropzone:hover, .dropzone.dragover { background: #fff5f5; }
+    .btn {
+      background: var(--primary); color: #fff; border: none; border-radius: 8px;
+      padding: 12px 24px; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.2s;
+    }
+    .btn:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary { background: #2d3436; }
+    .btn-secondary:hover:not(:disabled) { background: #1e2224; }
+    .btn-zip { background: #00b894; }
+    .btn-zip:hover:not(:disabled) { background: #009e7e; }
+    .controls {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0;
+      background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid var(--border);
+    }
+    .mode-card {
+      border: 2px solid var(--border); border-radius: 10px; padding: 14px; cursor: pointer; transition: 0.15s;
+    }
+    .mode-card.active { border-color: var(--primary); background: #fff8f8; }
+    .mode-card h3 { margin: 0 0 6px; font-size: 16px; }
+    .mode-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+    .slider-box {
+      grid-column: 1 / -1; display: none; padding-top: 14px; border-top: 1px solid var(--border);
+    }
+    .slider-box.visible { display: flex; gap: 28px; flex-wrap: wrap; align-items: center; }
+    .slider-box label { font-size: 14px; }
+    .slider-box select, .slider-box input[type="range"] { margin-top: 6px; }
+    .actions { display: flex; gap: 12px; justify-content: flex-end; margin-bottom: 16px; flex-wrap: wrap; }
+    .summary-bar {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 16px; margin-bottom: 16px; display: none; justify-content: space-between; font-size: 14px;
+    }
+    .summary-bar.visible { display: flex; }
+    table {
+      width: 100%; border-collapse: collapse; background: var(--card);
+      border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
+    }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); font-size: 14px; }
+    th { background: #fafafa; font-weight: 600; }
+    .badge { padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; display: inline-block; }
+    .badge-wait { background: #dfe6e9; color: #2d3436; }
+    .badge-work { background: #ffeaa7; color: #d35400; }
+    .badge-done { background: #dff9fb; color: #009432; }
+    .badge-err { background: #fab1a0; color: #c0392b; }
+    .saved { color: var(--success); font-weight: 700; }
+    .link-dl { color: var(--primary); font-weight: 600; text-decoration: none; }
+    .link-dl:hover { text-decoration: underline; }
+    @media (max-width: 700px) {
+      .controls { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Пакетный PDF-компрессор</h1>
+    <p>Пакетное сжатие журналов и документов в браузере без ограничений по количеству и размеру файлов</p>
+  </header>
+
+  <div class="dropzone" id="dropzone">
+    <p style="font-size:18px; margin:0 0 12px;">Перетащите сюда PDF-файлы или выберите пачку с диска</p>
+    <button class="btn" type="button" onclick="document.getElementById('fileInput').click()">Выбрать PDF-файлы</button>
+    <input type="file" id="fileInput" accept="application/pdf" multiple hidden />
+  </div>
+
+  <div class="controls">
+    <div class="mode-card active" id="modeLossless" onclick="selectMode('lossless')">
+      <h3>1. Строго без потерь (Оптимизация структуры)</h3>
+      <p>Удаляет мусорные объекты, метаданные и сжимает потоки PDF. Шрифты и картинки остаются 1 в 1.</p>
+    </div>
+    <div class="mode-card" id="modeDeep" onclick="selectMode('deep')">
+      <h3>2. Глубокое сжатие (Для тяжёлых сканов)</h3>
+      <p>Пересобирает страницы с оптимизацией растровых слоёв для максимального уменьшения веса (до 80–90%).</p>
+    </div>
+    <div class="slider-box" id="deepSettings">
+      <label>Качество изображений: <strong id="qVal">85%</strong><br>
+        <input type="range" id="qualityRange" min="40" max="98" value="85" oninput="document.getElementById('qVal').textContent=this.value+'%'">
+      </label>
+      <label>Масштаб разрешения (DPI): <strong id="sVal">1.5x (чёткий текст)</strong><br>
+        <select id="scaleSelect" onchange="document.getElementById('sVal').textContent=this.options[this.selectedIndex].text">
+          <option value="1.0">1.0x (компактный размер)</option>
+          <option value="1.5" selected>1.5x (чёткий текст)</option>
+          <option value="2.0">2.0x (максимум деталей)</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-secondary" id="clearBtn" onclick="clearFiles()" disabled>Очистить список</button>
+    <button class="btn" id="startBtn" onclick="processAll()" disabled>Сжать все файлы</button>
+    <button class="btn btn-zip" id="zipBtn" onclick="downloadZip()" disabled>Скачать всё архивом (.ZIP)</button>
+  </div>
+
+  <div class="summary-bar" id="summaryBar">
+    <span>Файлов в очереди: <strong id="totalCount">0</strong></span>
+    <span>Было: <strong id="totalOrig">0 МБ</strong></span>
+    <span>Стало: <strong id="totalNew">0 МБ</strong></span>
+    <span>Общая экономия: <strong id="totalSaved" class="saved">0%</strong></span>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Файл</th>
+        <th>Исходный размер</th>
+        <th>Новый размер</th>
+        <th>Экономия</th>
+        <th>Статус</th>
+        <th>Действие</th>
+      </tr>
+    </thead>
+    <tbody id="fileTable">
+      <tr><td colspan="6" style="text-align:center; color:#636e72;">Файлы пока не добавлены</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  let filesQueue = [];
+  let currentMode = 'lossless';
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    addFiles(e.dataTransfer.files);
+  });
+  fileInput.addEventListener('change', e => {
+    addFiles(e.target.files);
+    fileInput.value = '';
+  });
+
+  function selectMode(mode) {
+    currentMode = mode;
+    document.getElementById('modeLossless').classList.toggle('active', mode === 'lossless');
+    document.getElementById('modeDeep').classList.toggle('active', mode === 'deep');
+    document.getElementById('deepSettings').classList.toggle('visible', mode === 'deep');
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes || bytes <= 0) return '0 Б';
+    const k = 1024;
+    const sizes = ['Б', 'КБ', 'МБ', 'ГБ'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  function addFiles(fileList) {
+    for (const file of fileList) {
+      if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        filesQueue.push({
+          file: file,
+          status: 'wait',
+          progress: '',
+          newBlob: null,
+          newUrl: null,
+          newSize: 0
+        });
+      }
+    }
+    renderTable();
+  }
+
+  function clearFiles() {
+    filesQueue.forEach(item => {
+      if (item.newUrl) URL.revokeObjectURL(item.newUrl);
+    });
+    filesQueue = [];
+    renderTable();
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('fileTable');
+    const summaryBar = document.getElementById('summaryBar');
+    const hasFiles = filesQueue.length > 0;
+    const doneItems = filesQueue.filter(f => f.status === 'done');
+
+    document.getElementById('clearBtn').disabled = !hasFiles;
+    document.getElementById('startBtn').disabled = !hasFiles;
+    document.getElementById('zipBtn').disabled = doneItems.length === 0;
+
+    if (!hasFiles) {
+      summaryBar.classList.remove('visible');
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#636e72;">Файлы пока не добавлены</td></tr>';
+      return;
+    }
+
+    summaryBar.classList.add('visible');
+    const origSum = filesQueue.reduce((acc, f) => acc + f.file.size, 0);
+    const newSum = filesQueue.reduce((acc, f) => acc + (f.status === 'done' ? f.newSize : f.file.size), 0);
+    const savedTotal = origSum > 0 ? (((origSum - newSum) / origSum) * 100).toFixed(1) : '0.0';
+
+    document.getElementById('totalCount').textContent = filesQueue.length;
+    document.getElementById('totalOrig').textContent = formatBytes(origSum);
+    document.getElementById('totalNew').textContent = formatBytes(newSum);
+    document.getElementById('totalSaved').textContent = savedTotal > 0 ? `-${savedTotal}%` : '0%';
+
+    tbody.innerHTML = filesQueue.map(item => {
+      let badge = '<span class="badge badge-wait">Ожидает</span>';
+      if (item.status === 'work') badge = `<span class="badge badge-work">Сжатие ${item.progress}</span>`;
+      if (item.status === 'done') badge = '<span class="badge badge-done">Готово</span>';
+      if (item.status === 'err') badge = '<span class="badge badge-err">Ошибка</span>';
+
+      let savedText = '—';
+      if (item.status === 'done') {
+        const diff = item.file.size - item.newSize;
+        const pct = ((diff / item.file.size) * 100).toFixed(1);
+        savedText = diff > 0 ? `<span class="saved">-${pct}%</span>` : '0% (оптимален)';
+      }
+
+      const dlLink = item.newUrl
+        ? `<a class="link-dl" href="${item.newUrl}" download="compressed_${item.file.name}">Скачать</a>`
+        : '—';
+
+      return `<tr>
+        <td>${item.file.name}</td>
+        <td>${formatBytes(item.file.size)}</td>
+        <td>${item.status === 'done' ? formatBytes(item.newSize) : '—'}</td>
+        <td>${savedText}</td>
+        <td>${badge}</td>
+        <td>${dlLink}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  async function compressLossless(arrayBuffer) {
+    const pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
+    pdfDoc.setTitle('');
+    pdfDoc.setAuthor('');
+    pdfDoc.setSubject('');
+    pdfDoc.setKeywords([]);
+    pdfDoc.setProducer('');
+    pdfDoc.setCreator('');
+    const bytes = await pdfDoc.save({ useObjectStreams: true, addDefaultPage: false });
+    return new Blob([bytes], { type: 'application/pdf' });
+  }
+
+  async function compressDeep(arrayBuffer, quality, scale, onProgress) {
+    const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+    const pdf = await loadingTask.promise;
+    const outPdf = await PDFLib.PDFDocument.create();
+
+    for (let i = 1; i <= pdf.numPages; i++) {
+      onProgress(`(${i}/${pdf.numPages})`);
+      const page = await pdf.getPage(i);
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const jpgDataUrl = canvas.toDataURL('image/jpeg', quality);
+      const jpgBytes = await fetch(jpgDataUrl).then(r => r.arrayBuffer());
+      const jpgImage = await outPdf.embedJpg(jpgBytes);
+
+      const origViewport = page.getViewport({ scale: 1.0 });
+      const newPage = outPdf.addPage([origViewport.width, origViewport.height]);
+      newPage.drawImage(jpgImage, {
+        x: 0,
+        y: 0,
+        width: origViewport.width,
+        height: origViewport.height
+      });
+
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+
+    const bytes = await outPdf.save({ useObjectStreams: true });
+    return new Blob([bytes], { type: 'application/pdf' });
+  }
+
+  async function processAll() {
+    const startBtn = document.getElementById('startBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    startBtn.disabled = true;
+    clearBtn.disabled = true;
+
+    const quality = parseInt(document.getElementById('qualityRange').value, 10) / 100;
+    const scale = parseFloat(document.getElementById('scaleSelect').value);
+
+    for (let i = 0; i < filesQueue.length; i++) {
+      if (filesQueue[i].status === 'done') continue;
+      filesQueue[i].status = 'work';
+      filesQueue[i].progress = '';
+      renderTable();
+
+      try {
+        const buf = await filesQueue[i].file.arrayBuffer();
+        const blob = currentMode === 'lossless'
+          ? await compressLossless(buf)
+          : await compressDeep(buf, quality, scale, (p) => {
+              filesQueue[i].progress = p;
+              renderTable();
+            });
+
+        const finalBlob = blob.size < filesQueue[i].file.size ? blob : filesQueue[i].file;
+        filesQueue[i].newBlob = finalBlob;
+        filesQueue[i].newUrl = URL.createObjectURL(finalBlob);
+        filesQueue[i].newSize = finalBlob.size;
+        filesQueue[i].status = 'done';
+      } catch (err) {
+        console.error(err);
+        filesQueue[i].status = 'err';
+      }
+      renderTable();
+    }
+
+    startBtn.disabled = false;
+    clearBtn.disabled = false;
+  }
+
+  async function downloadZip() {
+    const zip = new JSZip();
+    filesQueue.forEach(item => {
+      if (item.status === 'done' && item.newBlob) {
+        zip.file(`compressed_${item.file.name}`, item.newBlob);
+      }
+    });
+    const content = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(content);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'compressed_pdfs.zip';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiB PDF Splitter & Cataloger (v9)</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --secondary: #475569;
+            --secondary-hover: #334155;
+            --border: #334155;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 24px;
+            line-height: 1.5;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 16px;
+            margin-bottom: 24px;
+        }
+        h1 { margin: 0; font-size: 1.5rem; }
+        .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        button, .file-btn-label {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: inline-block;
+            user-select: none;
+        }
+        button:hover:not(:disabled), .file-btn-label:hover { background: var(--accent-hover); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        button.btn-success { background: var(--success); }
+        button.btn-success:hover:not(:disabled) { background: #059669; }
+        button.btn-warning { background: var(--warning); color: #0f172a; }
+        button.btn-warning:hover:not(:disabled) { background: #d97706; }
+        .file-btn-label.btn-secondary { background: var(--secondary); }
+        .file-btn-label.btn-secondary:hover { background: var(--secondary-hover); }
+        .info-box {
+            background: rgba(59, 130, 246, 0.1);
+            border-left: 4px solid var(--accent);
+            padding: 12px 16px;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+        }
+        .progress-wrap { margin-top: 14px; display: none; }
+        .progress-bar-bg {
+            width: 100%;
+            height: 10px;
+            background: #0f172a;
+            border-radius: 5px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--success);
+            transition: width 0.15s;
+        }
+        .progress-label { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+        .log-box {
+            display: none;
+            margin-top: 14px;
+            background: #0b1120;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 12px;
+            max-height: 220px;
+            overflow-y: auto;
+            font-family: Consolas, monospace;
+            font-size: 0.82rem;
+            color: #fca5a5;
+        }
+        .log-box-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            color: #f8fafc;
+            font-family: sans-serif;
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+            margin-top: 12px;
+        }
+        th, td {
+            border: 1px solid var(--border);
+            padding: 8px 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+        th { background: #0f172a; color: var(--muted); font-weight: 600; }
+        tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+        .badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.78rem;
+            font-family: monospace;
+        }
+        .badge-std { background: #1d4ed8; color: #dbeafe; }
+        .badge-alt { background: #b45309; color: #fef3c7; }
+        .stats { color: var(--muted); font-size: 0.9rem; margin-left: auto; }
+        .preview-scroll { max-height: 520px; overflow-y: auto; }
+        code { color: #93c5fd; font-family: Consolas, monospace; font-size: 0.84rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <div>
+            <h1>Каталогизатор и нарезка «Монеты и банкноты» (.pdf)</h1>
+            <div class="subtitle">Версия v9 — поддержка сжатых PDF 1.5+ (/ObjStm), сохранение в выбранную папку и журнал ошибок на экране</div>
+        </div>
+    </div>
+
+    <div class="info-box">
+        <strong>Как работать с большим пакетом файлов (200+ шт.):</strong><br>
+        1. Нажмите <b>«1. Выбрать файлы (.pdf)»</b> и выделите все выпуски через <code>Ctrl + A</code>.<br>
+        2. Скачайте таблицы <b>.xls</b> и <b>.csv</b>.<br>
+        3. Нажмите <b>«4. Нарезать PDF»</b> — браузер предложит выбрать <b>папку назначения</b> (создайте или укажите пустую папку, например <code>output</code>). Все 600+ нарезанных файлов запишутся прямо туда без блокировки множественных загрузок!
+    </div>
+
+    <div class="card">
+        <div class="controls">
+            <label for="manualFilesInput" class="file-btn-label">1. Выбрать файлы (.pdf)</label>
+            <button id="btnSelectDir" type="button" class="btn-secondary">Выбрать папку (https)</button>
+            <input type="file" id="manualFilesInput" accept=".pdf,application/pdf" multiple style="position:fixed;left:-9999px;opacity:0;">
+            <input type="file" id="dirFallbackInput" webkitdirectory directory multiple style="position:fixed;left:-9999px;opacity:0;">
+            <button id="btnDownloadXls" type="button" class="btn-success" disabled>2. Скачать .XLS</button>
+            <button id="btnDownloadCsv" type="button" class="btn-success" disabled>3. Скачать .CSV</button>
+            <button id="btnSplitPdf" type="button" disabled>4. Нарезать PDF в папку...</button>
+            <span class="stats" id="statsText">Файлы не выбраны</span>
+        </div>
+
+        <div class="progress-wrap" id="progressWrap">
+            <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+            <div class="progress-label" id="progressLabel">Подготовка...</div>
+        </div>
+
+        <div class="log-box" id="errorLogBox">
+            <div class="log-box-header">
+                <span id="errorLogTitle">Журнал ошибок:</span>
+                <button type="button" id="btnCopyErrors" class="btn-warning" style="padding:4px 10px; font-size:0.78rem;">Скопировать лог ошибок</button>
+            </div>
+            <div id="errorLogList"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-top:0;">Предпросмотр таблицы и правил переименования</h3>
+        <div class="preview-scroll">
+            <table id="previewTable">
+                <thead>
+                    <tr>
+                        <th>###</th>
+                        <th>Год</th>
+                        <th>Выпуск</th>
+                        <th>Рубрика</th>
+                        <th>Страна</th>
+                        <th>Итоговые файлы</th>
+                        <th>Исходный файл</th>
+                        <th>Закладка</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="8" style="text-align:center; color:var(--muted); padding:24px;">
+                            Нажмите «1. Выбрать файлы (.pdf)» и выделите все PDF-выпуски...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Скрипт 1: Интерфейс, каталогизатор и управление сохранением -->
+<script>
+    let processedItems = [];
+    let selectedDirHandle = null;
+    let lastErrorLines = [];
+
+    const STD_REGEX = /^monety-i-banknoty-(\d{4})-(\d{1,3})-studmed_ru\.pdf$/i;
+    const YEAR_REGEX = /(20\d{2})/;
+
+    const dirFallbackInput = document.getElementById('dirFallbackInput');
+    const manualInput = document.getElementById('manualFilesInput');
+
+    function handleFileListSelection(fileList, emptyMsg) {
+        const allFiles = Array.from(fileList || []);
+        const pdfFiles = allFiles.filter(f => f.name.toLowerCase().endsWith('.pdf'));
+
+        if (pdfFiles.length === 0) {
+            alert(emptyMsg);
+            return;
+        }
+
+        selectedDirHandle = null;
+        document.getElementById('errorLogBox').style.display = 'none';
+
+        const rawFiles = pdfFiles.map(f => ({
+            name: f.name,
+            getFile: async () => f
+        }));
+
+        processFiles(rawFiles);
+    }
+
+    dirFallbackInput.addEventListener('change', (e) => {
+        handleFileListSelection(e.target.files, 'В выбранной папке не найдено файлов .pdf');
+    });
+
+    manualInput.addEventListener('change', (e) => {
+        handleFileListSelection(e.target.files, 'Не выбрано ни одного файла с расширением .pdf');
+    });
+
+    document.getElementById('btnSelectDir').addEventListener('click', async () => {
+        if (window.location.protocol.startsWith('http') && typeof window.showDirectoryPicker === 'function') {
+            try {
+                const dirHandle = await window.showDirectoryPicker();
+                const rawFiles = [];
+
+                for await (const entry of dirHandle.values()) {
+                    if (entry.kind === 'file' && entry.name.toLowerCase().endsWith('.pdf')) {
+                        rawFiles.push({
+                            name: entry.name,
+                            getFile: () => entry.getFile()
+                        });
+                    }
+                }
+
+                if (rawFiles.length === 0) {
+                    alert('В выбранной папке не найдено файлов .pdf');
+                    return;
+                }
+
+                selectedDirHandle = dirHandle;
+                document.getElementById('errorLogBox').style.display = 'none';
+                processFiles(rawFiles);
+                return;
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+            }
+        }
+
+        dirFallbackInput.value = '';
+        dirFallbackInput.click();
+    });
+
+    document.querySelector('label[for="manualFilesInput"]').addEventListener('click', () => {
+        manualInput.value = '';
+    });
+
+    document.getElementById('btnCopyErrors').addEventListener('click', () => {
+        if (lastErrorLines.length === 0) return;
+        navigator.clipboard.writeText(lastErrorLines.join('\n')).then(() => {
+            alert('Список ошибок скопирован в буфер обмена!');
+        });
+    });
+
+    function processFiles(fileEntries) {
+        const stdList = [];
+        const altList = [];
+
+        fileEntries.forEach(entry => {
+            const name = entry.name;
+            const match = name.match(STD_REGEX);
+            if (match) {
+                const year = parseInt(match[1], 10);
+                const issueNum = parseInt(match[2], 10);
+                const paddedIssue = String(issueNum).padStart(3, '0');
+                stdList.push({
+                    originalName: name,
+                    getFile: entry.getFile,
+                    isStandard: true,
+                    year: year,
+                    issueNum: issueNum,
+                    paddedIssue: paddedIssue
+                });
+            } else {
+                const yMatch = name.match(YEAR_REGEX);
+                const year = yMatch ? parseInt(yMatch[1], 10) : 0;
+                altList.push({
+                    originalName: name,
+                    getFile: entry.getFile,
+                    isStandard: false,
+                    year: year,
+                    issueNum: 0,
+                    paddedIssue: '0'
+                });
+            }
+        });
+
+        stdList.sort((a, b) => {
+            const aStarts2012 = a.year >= 2012 ? 0 : 1;
+            const bStarts2012 = b.year >= 2012 ? 0 : 1;
+            if (aStarts2012 !== bStarts2012) return aStarts2012 - bStarts2012;
+            if (a.year !== b.year) return a.year - b.year;
+            return a.issueNum - b.issueNum;
+        });
+
+        altList.sort((a, b) => {
+            if (a.year !== b.year) return a.year - b.year;
+            return a.originalName.localeCompare(b.originalName);
+        });
+
+        const combined = [...stdList, ...altList];
+
+        processedItems = combined.map((item, idx) => {
+            const seq = String(idx + 1).padStart(3, '0');
+            let outputs = [];
+
+            if (item.isStandard) {
+                const base = `MiB-${seq}-${item.year}-${item.paddedIssue}`;
+                outputs = [
+                    { part: 1, rubric: '1', pages: [3, 4, 5, 6], fileName: `${base}-1.pdf` },
+                    { part: 2, rubric: '2', pages: [7, 8, 9, 10], fileName: `${base}-2.pdf` },
+                    { part: 3, rubric: '3', pages: [11, 12, 13, 14, 15, 16], fileName: `${base}-3.pdf` }
+                ];
+            } else {
+                const yearStr = item.year > 0 ? item.year : 'YYYY';
+                const base = `MiB-${seq}-${yearStr}`;
+                outputs = [
+                    { part: 3, rubric: '3', pages: [], fileName: `${base}-3.pdf`, isAltRename: true }
+                ];
+            }
+
+            return { seq, ...item, outputs };
+        });
+
+        renderTable();
+        document.getElementById('statsText').textContent =
+            `Найдено файлов: ${processedItems.length} (Стандартных: ${stdList.length}, Нестандартных: ${altList.length})`;
+
+        document.getElementById('btnDownloadXls').disabled = false;
+        document.getElementById('btnDownloadCsv').disabled = false;
+        document.getElementById('btnSplitPdf').disabled = false;
+    }
+
+    function buildCatalogRows() {
+        const result = [];
+        let rowCounter = 1;
+
+        processedItems.forEach(item => {
+            const yearDisplay = item.year > 0 ? String(item.year) : '0000';
+            const issueDisplay = item.isStandard ? item.paddedIssue : '0';
+            const spanCount = item.outputs.length;
+
+            item.outputs.forEach((outPart, idx) => {
+                const seqRow = String(rowCounter++).padStart(3, '0');
+                const isFirstRow = idx === 0;
+                result.push({
+                    seqRow,
+                    year: isFirstRow ? yearDisplay : '',
+                    issue: isFirstRow ? issueDisplay : '',
+                    rubric: outPart.rubric,
+                    country: '',
+                    outputFile: outPart.fileName,
+                    sourceFile: isFirstRow ? item.originalName : '',
+                    isFirstRow,
+                    rowspan: isFirstRow ? spanCount : 0,
+                    isStandard: item.isStandard,
+                    bookmark: ''
+                });
+            });
+        });
+
+        return result;
+    }
+
+    function renderTable() {
+        const tbody = document.querySelector('#previewTable tbody');
+        tbody.innerHTML = '';
+        const rows = buildCatalogRows();
+
+        rows.forEach(r => {
+            const tr = document.createElement('tr');
+            const badgeHtml = !r.isStandard
+                ? ` <span class="badge badge-alt">переименование</span>`
+                : '';
+
+            let html = `
+                <td><strong>${r.seqRow}</strong></td>
+                <td>${r.year}</td>
+                <td>${r.issue}</td>
+                <td>${r.rubric}</td>
+                <td>${r.country}</td>
+                <td><code>${r.outputFile}</code>${badgeHtml}</td>
+            `;
+
+            if (r.isFirstRow) {
+                html += `<td rowspan="${r.rowspan}" style="color:var(--muted); vertical-align:middle;">${r.sourceFile}</td>`;
+            }
+
+            html += `<td>${r.bookmark}</td>`;
+            tr.innerHTML = html;
+            tbody.appendChild(tr);
+        });
+    }
+
+    document.getElementById('btnDownloadCsv').addEventListener('click', () => {
+        const header = ['###', 'Год', 'Выпуск', 'Рубрика', 'Страна', 'Итоговые файлы', 'Исходный файл', 'Закладка'];
+        const catalogRows = buildCatalogRows();
+        const csvLines = [header];
+
+        catalogRows.forEach(r => {
+            csvLines.push([
+                r.seqRow,
+                r.year,
+                r.issue,
+                r.rubric,
+                r.country,
+                r.outputFile,
+                r.sourceFile,
+                r.bookmark
+            ]);
+        });
+
+        const csvContent = '\uFEFF' + csvLines.map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+        downloadBlob(csvContent, 'MiB_Catalog.csv', 'text/csv;charset=utf-8;');
+    });
+
+    document.getElementById('btnDownloadXls').addEventListener('click', () => {
+        const catalogRows = buildCatalogRows();
+        let html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8">
+<style>
+    th, td { mso-number-format:"\\@"; border: 1px solid #cccccc; padding: 4px 6px; vertical-align: middle; }
+    th { background-color: #f0f0f0; font-weight: bold; }
+</style>
+</head>
+<body><table><thead><tr>
+<th>###</th>
+<th>Год</th>
+<th>Выпуск</th>
+<th>Рубрика</th>
+<th>Страна</th>
+<th>Итоговые файлы</th>
+<th>Исходный файл</th>
+<th>Закладка</th>
+</tr></thead><tbody>`;
+
+        catalogRows.forEach(r => {
+            html += `<tr>`;
+            html += `<td>${r.seqRow}</td>`;
+            html += `<td>${r.year}</td>`;
+            html += `<td>${r.issue}</td>`;
+            html += `<td>${r.rubric}</td>`;
+            html += `<td>${r.country}</td>`;
+            html += `<td>${r.outputFile}</td>`;
+            if (r.isFirstRow) {
+                html += `<td rowspan="${r.rowspan}">${r.sourceFile}</td>`;
+            }
+            html += `<td>${r.bookmark}</td>`;
+            html += `</tr>`;
+        });
+
+        html += `</tbody></table></body></html>`;
+        downloadBlob(html, 'MiB_Catalog.xls', 'application/vnd.ms-excel;charset=utf-8;');
+    });
+
+    document.getElementById('btnSplitPdf').addEventListener('click', async () => {
+        if (processedItems.length === 0) return;
+
+        const btnSplit = document.getElementById('btnSplitPdf');
+        const btnSelect = document.getElementById('btnSelectDir');
+        const progressWrap = document.getElementById('progressWrap');
+        const progressFill = document.getElementById('progressFill');
+        const progressLabel = document.getElementById('progressLabel');
+        const errorLogBox = document.getElementById('errorLogBox');
+        const errorLogList = document.getElementById('errorLogList');
+        const errorLogTitle = document.getElementById('errorLogTitle');
+
+        errorLogBox.style.display = 'none';
+        errorLogList.innerHTML = '';
+        lastErrorLines = [];
+
+        // Запрашиваем папку для сохранения готовых файлов (снимает лимит браузера на 10 скачиваний)
+        let targetDirHandle = null;
+        if (typeof window.showDirectoryPicker === 'function') {
+            try {
+                targetDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+            } catch (dirErr) {
+                if (dirErr.name === 'AbortError') return;
+                alert('Не удалось открыть папку для прямой записи (' + dirErr.message + '). Файлы будут сохранены в папку «Загрузки» браузера.');
+            }
+        }
+
+        btnSplit.disabled = true;
+        btnSelect.disabled = true;
+        progressWrap.style.display = 'block';
+        progressFill.style.width = '0%';
+
+        let successCount = 0;
+
+        try {
+            const total = processedItems.length;
+
+            for (let i = 0; i < total; i++) {
+                const item = processedItems[i];
+                const pct = Math.round((i / total) * 100);
+                progressFill.style.width = `${pct}%`;
+                progressLabel.textContent = `Обработка (${i + 1} из ${total}): ${item.originalName}`;
+
+                try {
+                    const file = await item.getFile();
+                    const arrayBuffer = await file.arrayBuffer();
+                    const srcBytes = new Uint8Array(arrayBuffer);
+
+                    if (item.isStandard) {
+                        // Сначала нарезаем все 3 части в памяти, и только если все 3 успешны — записываем
+                        const generatedParts = [];
+                        for (const outPart of item.outputs) {
+                            const partBytes = await window.StandalonePdfCutter.extractPages(srcBytes, outPart.pages);
+                            generatedParts.push({ fileName: outPart.fileName, bytes: partBytes });
+                        }
+
+                        for (const gp of generatedParts) {
+                            if (targetDirHandle) {
+                                const outFileHandle = await targetDirHandle.getFileHandle(gp.fileName, { create: true });
+                                const writable = await outFileHandle.createWritable();
+                                await writable.write(gp.bytes);
+                                await writable.close();
+                            } else {
+                                downloadBlob(gp.bytes, gp.fileName, 'application/pdf');
+                                await new Promise(r => setTimeout(r, 250));
+                            }
+                        }
+                    } else {
+                        const targetName = item.outputs[0].fileName;
+                        if (targetDirHandle) {
+                            const outFileHandle = await targetDirHandle.getFileHandle(targetName, { create: true });
+                            const writable = await outFileHandle.createWritable();
+                            await writable.write(srcBytes);
+                            await writable.close();
+                        } else {
+                            downloadBlob(srcBytes, targetName, 'application/pdf');
+                            await new Promise(r => setTimeout(r, 250));
+                        }
+                    }
+                    successCount++;
+                } catch (fileErr) {
+                    const msg = `${item.originalName} -> ${fileErr.message}`;
+                    lastErrorLines.push(msg);
+                    const div = document.createElement('div');
+                    div.textContent = `• ${msg}`;
+                    errorLogList.appendChild(div);
+                }
+
+                // Даём браузеру отрисовать прогресс-бар
+                if (i % 3 === 0) await new Promise(r => setTimeout(r, 0));
+            }
+
+            progressFill.style.width = '100%';
+            if (lastErrorLines.length === 0) {
+                progressLabel.textContent = targetDirHandle
+                    ? `Готово! Успешно нарезано и сохранено в выбранную папку: ${successCount} из ${total} файлов.`
+                    : `Готово! Успешно обработано: ${successCount} из ${total} файлов.`;
+            } else {
+                progressLabel.textContent = `Завершено: успешно ${successCount} из ${total}, с ошибками: ${lastErrorLines.length}.`;
+                errorLogTitle.textContent = `Журнал ошибок (${lastErrorLines.length} файлов):`;
+                errorLogBox.style.display = 'block';
+            }
+        } catch (err) {
+            alert('Критическая ошибка: ' + err.message);
+            progressLabel.textContent = 'Ошибка выполнения: ' + err.message;
+        } finally {
+            btnSplit.disabled = false;
+            btnSelect.disabled = false;
+        }
+    });
+
+    function downloadBlob(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+</script>
+
+<!-- Скрипт 2: Бинарный манипулятор PDF с поддержкой Object Streams (/ObjStm) и XRef Streams -->
+<script>
+    window.StandalonePdfCutter = (() => {
+        const encoder = new TextEncoder();
+        const decoder = new TextDecoder('latin1');
+
+        function concatUint8(arrays) {
+            let total = 0;
+            for (const a of arrays) total += a.length;
+            const out = new Uint8Array(total);
+            let offset = 0;
+            for (const a of arrays) {
+                out.set(a, offset);
+                offset += a.length;
+            }
+            return out;
+        }
+
+        function indexOfBytes(haystack, needle, fromIndex = 0) {
+            const first = needle[0];
+            const max = haystack.length - needle.length;
+            for (let i = fromIndex; i <= max; i++) {
+                if (haystack[i] === first) {
+                    let match = true;
+                    for (let j = 1; j < needle.length; j++) {
+                        if (haystack[i + j] !== needle[j]) {
+                            match = false;
+                            break;
+                        }
+                    }
+                    if (match) return i;
+                }
+            }
+            return -1;
+        }
+
+        function lastIndexOfBytes(haystack, needle) {
+            const first = needle[0];
+            for (let i = haystack.length - needle.length; i >= 0; i--) {
+                if (haystack[i] === first) {
+                    let match = true;
+                    for (let j = 1; j < needle.length; j++) {
+                        if (haystack[i + j] !== needle[j]) {
+                            match = false;
+                            break;
+                        }
+                    }
+                    if (match) return i;
+                }
+            }
+            return -1;
+        }
+
+        function isWhitespace(b) {
+            return b === 0 || b === 9 || b === 10 || b === 12 || b === 13 || b === 32;
+        }
+
+        function isDelimiter(b) {
+            return b === 40 || b === 41 || b === 60 || b === 62 || b === 91 || b === 93 || b === 123 || b === 125 || b === 47 || b === 37;
+        }
+
+        async function inflateZlib(compressedBytes) {
+            if (typeof DecompressionStream === 'undefined') {
+                throw new Error('Браузер не поддерживает распаковку сжатых PDF-потоков (DecompressionStream).');
+            }
+            // Пробуем стандартный zlib ('deflate'), при ошибке — сырой 'deflate-raw'
+            for (const fmt of ['deflate', 'deflate-raw']) {
+                try {
+                    const ds = new DecompressionStream(fmt);
+                    const writer = ds.writable.getWriter();
+                    writer.write(compressedBytes);
+                    writer.close();
+                    const reader = ds.readable.getReader();
+                    const chunks = [];
+                    while (true) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        chunks.push(value);
+                    }
+                    return concatUint8(chunks);
+                } catch (e) {
+                    // пробуем следующий формат
+                }
+            }
+            throw new Error('Не удалось распаковать FlateDecode поток внутри PDF.');
+        }
+
+        class TokenParser {
+            constructor(bytes) {
+                this.bytes = bytes;
+                this.len = bytes.length;
+            }
+
+            skipWS(pos) {
+                while (pos < this.len) {
+                    const b = this.bytes[pos];
+                    if (isWhitespace(b)) {
+                        pos++;
+                    } else if (b === 37) {
+                        while (pos < this.len && this.bytes[pos] !== 10 && this.bytes[pos] !== 13) pos++;
+                    } else {
+                        break;
+                    }
+                }
+                return pos;
+            }
+
+            readToken(pos) {
+                pos = this.skipWS(pos);
+                if (pos >= this.len) return { token: null, pos };
+                const b = this.bytes[pos];
+
+                if (b === 60 && this.bytes[pos + 1] === 60) return { token: '<<', pos: pos + 2 };
+                if (b === 62 && this.bytes[pos + 1] === 62) return { token: '>>', pos: pos + 2 };
+                if (b === 91 || b === 93 || b === 123 || b === 125) {
+                    return { token: String.fromCharCode(b), pos: pos + 1 };
+                }
+                if (b === 47) {
+                    let end = pos + 1;
+                    while (end < this.len && !isWhitespace(this.bytes[end]) && !isDelimiter(this.bytes[end])) end++;
+                    return { token: decoder.decode(this.bytes.subarray(pos, end)), pos: end };
+                }
+                if (b === 40) {
+                    let depth = 1;
+                    let end = pos + 1;
+                    while (end < this.len && depth > 0) {
+                        const c = this.bytes[end];
+                        if (c === 92) { end += 2; continue; }
+                        if (c === 40) depth++;
+                        else if (c === 41) depth--;
+                        end++;
+                    }
+                    return { token: decoder.decode(this.bytes.subarray(pos, end)), pos: end };
+                }
+                if (b === 60) {
+                    let end = pos + 1;
+                    while (end < this.len && this.bytes[end] !== 62) end++;
+                    return { token: decoder.decode(this.bytes.subarray(pos, end + 1)), pos: end + 1 };
+                }
+
+                let end = pos;
+                while (end < this.len && !isWhitespace(this.bytes[end]) && !isDelimiter(this.bytes[end])) end++;
+                return { token: decoder.decode(this.bytes.subarray(pos, end)), pos: end };
+            }
+
+            parseValue(pos) {
+                const { token, pos: p1 } = this.readToken(pos);
+                if (token === null) return { val: null, pos: p1 };
+
+                if (token === '<<') {
+                    const dict = {};
+                    let cur = p1;
+                    while (true) {
+                        const { token: k, pos: pk } = this.readToken(cur);
+                        if (k === null || k === '>>') {
+                            cur = pk;
+                            break;
+                        }
+                        const { val, pos: pv } = this.parseValue(pk);
+                        dict[k] = val;
+                        cur = pv;
+                    }
+                    return { val: dict, pos: cur };
+                }
+
+                if (token === '[') {
+                    const arr = [];
+                    let cur = p1;
+                    while (true) {
+                        const { token: t, pos: pt } = this.readToken(cur);
+                        if (t === null || t === ']') {
+                            cur = pt;
+                            break;
+                        }
+                        const { val, pos: pv } = this.parseValue(cur);
+                        arr.push(val);
+                        cur = pv;
+                    }
+                    return { val: arr, pos: cur };
+                }
+
+                if (/^-?\d+$/.test(token)) {
+                    const num1 = parseInt(token, 10);
+                    const { token: t2, pos: p2 } = this.readToken(p1);
+                    if (t2 !== null && /^\d+$/.test(t2)) {
+                        const { token: t3, pos: p3 } = this.readToken(p2);
+                        if (t3 === 'R') {
+                            return { val: { ref: num1, gen: parseInt(t2, 10) }, pos: p3 };
+                        }
+                    }
+                    return { val: num1, pos: p1 };
+                }
+
+                if (/^-?\d*\.\d+$/.test(token)) {
+                    return { val: parseFloat(token), pos: p1 };
+                }
+
+                if (token === 'true') return { val: true, pos: p1 };
+                if (token === 'false') return { val: false, pos: p1 };
+                if (token === 'null') return { val: null, pos: p1 };
+
+                return { val: token, pos: p1 };
+            }
+        }
+
+        class PdfReader extends TokenParser {
+            constructor(bytes) {
+                super(bytes);
+                this.objects = new Map();
+                this.trailerDict = null;
+            }
+
+            async init() {
+                this.parseTopLevelObjects();
+                await this.unpackObjectStreams();
+            }
+
+            parseTopLevelObjects() {
+                const objRegex = /(\d+)\s+(\d+)\s+obj\b/g;
+                const textView = decoder.decode(this.bytes);
+                let m;
+                while ((m = objRegex.exec(textView)) !== null) {
+                    const objNum = parseInt(m[1], 10);
+                    const genNum = parseInt(m[2], 10);
+                    if (m.index > 0 && !isWhitespace(this.bytes[m.index - 1]) && !isDelimiter(this.bytes[m.index - 1])) {
+                        continue;
+                    }
+                    const bodyStart = m.index + m[0].length;
+                    const { val, pos: afterVal } = this.parseValue(bodyStart);
+                    const { token: nextTok, pos: afterTok } = this.readToken(afterVal);
+
+                    if (nextTok === 'stream') {
+                        let sStart = afterTok;
+                        if (this.bytes[sStart] === 13 && this.bytes[sStart + 1] === 10) sStart += 2;
+                        else if (this.bytes[sStart] === 10 || this.bytes[sStart] === 13) sStart += 1;
+
+                        let sEnd = -1;
+                        if (val && typeof val['/Length'] === 'number') {
+                            sEnd = sStart + val['/Length'];
+                        } else {
+                            const endStreamMarker = encoder.encode('endstream');
+                            sEnd = indexOfBytes(this.bytes, endStreamMarker, sStart);
+                            if (sEnd > sStart && this.bytes[sEnd - 1] === 10) sEnd--;
+                            if (sEnd > sStart && this.bytes[sEnd - 1] === 13) sEnd--;
+                        }
+                        const streamBytes = this.bytes.subarray(sStart, Math.max(sStart, sEnd));
+                        this.objects.set(objNum, { objNum, genNum, val, stream: streamBytes });
+                        objRegex.lastIndex = Math.max(objRegex.lastIndex, sEnd);
+                    } else {
+                        this.objects.set(objNum, { objNum, genNum, val, stream: null });
+                    }
+                }
+
+                // Ищем последний trailer или последний /XRef объект
+                const trailerMarker = encoder.encode('trailer');
+                const tIdx = lastIndexOfBytes(this.bytes, trailerMarker);
+                if (tIdx !== -1) {
+                    const { val } = this.parseValue(tIdx + trailerMarker.length);
+                    if (val && val['/Root']) {
+                        this.trailerDict = val;
+                    }
+                }
+                if (!this.trailerDict) {
+                    for (const obj of this.objects.values()) {
+                        if (obj.val && typeof obj.val === 'object' && obj.val['/Type'] === '/XRef' && obj.val['/Root']) {
+                            this.trailerDict = obj.val;
+                        }
+                    }
+                }
+            }
+
+            // Распаковка сжатых объектных потоков PDF 1.5+ (/Type /ObjStm)
+            async unpackObjectStreams() {
+                const objStms = [];
+                for (const obj of this.objects.values()) {
+                    if (obj.stream && obj.val && typeof obj.val === 'object' && obj.val['/Type'] === '/ObjStm') {
+                        objStms.push(obj);
+                    }
+                }
+
+                for (const stmObj of objStms) {
+                    let rawData = stmObj.stream;
+                    const filter = stmObj.val['/Filter'];
+                    if (filter === '/FlateDecode' || (Array.isArray(filter) && filter.includes('/FlateDecode'))) {
+                        rawData = await inflateZlib(rawData);
+                    }
+
+                    const n = stmObj.val['/N'];
+                    const first = stmObj.val['/First'];
+                    if (typeof n !== 'number' || typeof first !== 'number') continue;
+
+                    const innerParser = new TokenParser(rawData);
+                    let cur = 0;
+                    const entries = [];
+                    for (let i = 0; i < n; i++) {
+                        const { val: innerObjNum, pos: p1 } = innerParser.parseValue(cur);
+                        const { val: relOffset, pos: p2 } = innerParser.parseValue(p1);
+                        cur = p2;
+                        if (typeof innerObjNum === 'number' && typeof relOffset === 'number') {
+                            entries.push({ objNum: innerObjNum, offset: first + relOffset });
+                        }
+                    }
+
+                    for (const ent of entries) {
+                        if (!this.objects.has(ent.objNum)) {
+                            const { val } = innerParser.parseValue(ent.offset);
+                            this.objects.set(ent.objNum, {
+                                objNum: ent.objNum,
+                                genNum: 0,
+                                val,
+                                stream: null
+                            });
+                        }
+                    }
+                }
+            }
+
+            deref(v) {
+                if (v && typeof v === 'object' && 'ref' in v) {
+                    const obj = this.objects.get(v.ref);
+                    return obj ? obj.val : null;
+                }
+                return v;
+            }
+
+            getPagesList() {
+                if (!this.trailerDict || !this.trailerDict['/Root']) {
+                    throw new Error('Не найден корневой каталог (/Root) — возможно, файл зашифрован или повреждён.');
+                }
+                const root = this.deref(this.trailerDict['/Root']);
+                if (!root || !root['/Pages']) {
+                    throw new Error('Не найдено дерево страниц (/Pages) в каталоге PDF.');
+                }
+                const pagesRootRef = root['/Pages'];
+                const result = [];
+
+                const walk = (nodeRef, inherited) => {
+                    const node = this.deref(nodeRef);
+                    if (!node) return;
+                    const currentProps = { ...inherited };
+                    for (const key of ['/Resources', '/MediaBox', '/CropBox', '/Rotate']) {
+                        if (node[key] !== undefined) currentProps[key] = node[key];
+                    }
+                    if (node['/Type'] === '/Pages' && Array.isArray(node['/Kids'])) {
+                        for (const kid of node['/Kids']) {
+                            walk(kid, currentProps);
+                        }
+                    } else if (node['/Type'] === '/Page') {
+                        result.push({
+                            ref: nodeRef,
+                            dict: node,
+                            inherited: currentProps
+                        });
+                    }
+                };
+
+                walk(pagesRootRef, {});
+                return result;
+            }
+        }
+
+        function serializeValue(val, remapObjNum) {
+            if (val === null || val === undefined) return 'null';
+            if (typeof val === 'boolean') return val ? 'true' : 'false';
+            if (typeof val === 'number') return String(val);
+            if (typeof val === 'string') return val;
+            if (Array.isArray(val)) {
+                return '[' + val.map(item => serializeValue(item, remapObjNum)).join(' ') + ']';
+            }
+            if (typeof val === 'object') {
+                if ('ref' in val) {
+                    const newNum = remapObjNum(val.ref);
+                    return `${newNum} 0 R`;
+                }
+                const entries = [];
+                for (const [k, v] of Object.entries(val)) {
+                    entries.push(`${k} ${serializeValue(v, remapObjNum)}`);
+                }
+                return '<< ' + entries.join(' ') + ' >>';
+            }
+            return String(val);
+        }
+
+        function collectDependencies(val, reader, visited) {
+            if (!val || typeof val !== 'object') return;
+            if (Array.isArray(val)) {
+                for (const item of val) collectDependencies(item, reader, visited);
+                return;
+            }
+            if ('ref' in val) {
+                const refNum = val.ref;
+                if (visited.has(refNum)) return;
+                visited.add(refNum);
+                const obj = reader.objects.get(refNum);
+                if (obj) collectDependencies(obj.val, reader, visited);
+                return;
+            }
+            for (const [k, v] of Object.entries(val)) {
+                if (k === '/Parent') continue;
+                collectDependencies(v, reader, visited);
+            }
+        }
+
+        async function extractPages(pdfBytes, oneBasedPageNumbers) {
+            const reader = new PdfReader(pdfBytes);
+            await reader.init();
+            const allPages = reader.getPagesList();
+
+            const selected = [];
+            for (const pNum of oneBasedPageNumbers) {
+                if (pNum >= 1 && pNum <= allPages.length) {
+                    selected.push(allPages[pNum - 1]);
+                }
+            }
+            if (selected.length === 0) {
+                throw new Error(`В файле недостаточно страниц (распознано ${allPages.length}, запрошены ${oneBasedPageNumbers.join(',')}).`);
+            }
+
+            let nextObjId = 3 + selected.length;
+            const oldToNew = new Map();
+
+            const remapObjNum = (oldRef) => {
+                if (!oldToNew.has(oldRef)) {
+                    oldToNew.set(oldRef, nextObjId++);
+                }
+                return oldToNew.get(oldRef);
+            };
+
+            const neededOldObjs = new Set();
+            const pageDicts = selected.map((pageInfo) => {
+                const merged = { ...pageInfo.inherited, ...pageInfo.dict };
+                merged['/Type'] = '/Page';
+                merged['/Parent'] = { ref: -2, gen: 0 };
+                collectDependencies(merged, reader, neededOldObjs);
+                return merged;
+            });
+
+            for (const oldId of neededOldObjs) {
+                remapObjNum(oldId);
+            }
+
+            const customRemap = (oldRef) => {
+                if (oldRef === -2) return 2;
+                return remapObjNum(oldRef);
+            };
+
+            const chunks = [];
+            const offsets = [0];
+            let currentOffset = 0;
+
+            const pushChunk = (bytes) => {
+                chunks.push(bytes);
+                currentOffset += bytes.length;
+            };
+
+            const pushStr = (str) => pushChunk(encoder.encode(str));
+
+            pushStr('%PDF-1.6\n%\xE2\xE3\xCF\xD3\n');
+
+            offsets[1] = currentOffset;
+            pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+            const kidsRefs = selected.map((_, idx) => `${3 + idx} 0 R`).join(' ');
+            offsets[2] = currentOffset;
+            pushStr(`2 0 obj\n<< /Type /Pages /Kids [ ${kidsRefs} ] /Count ${selected.length} >>\nendobj\n`);
+
+            pageDicts.forEach((pDict, idx) => {
+                const objId = 3 + idx;
+                offsets[objId] = currentOffset;
+                const serialized = serializeValue(pDict, customRemap);
+                pushStr(`${objId} 0 obj\n${serialized}\nendobj\n`);
+            });
+
+            for (const [oldId, newId] of oldToNew.entries()) {
+                const origObj = reader.objects.get(oldId);
+                offsets[newId] = currentOffset;
+                if (!origObj) {
+                    pushStr(`${newId} 0 obj\nnull\nendobj\n`);
+                    continue;
+                }
+                if (origObj.stream !== null) {
+                    const dictCopy = { ...origObj.val, '/Length': origObj.stream.length };
+                    const serialized = serializeValue(dictCopy, customRemap);
+                    pushStr(`${newId} 0 obj\n${serialized}\nstream\n`);
+                    pushChunk(origObj.stream);
+                    pushStr('\nendstream\nendobj\n');
+                } else {
+                    const serialized = serializeValue(origObj.val, customRemap);
+                    pushStr(`${newId} 0 obj\n${serialized}\nendobj\n`);
+                }
+            }
+
+            const xrefOffset = currentOffset;
+            const totalObjs = offsets.length;
+            pushStr(`xref\n0 ${totalObjs}\n`);
+            pushStr('0000000000 65535 f \n');
+            for (let i = 1; i < totalObjs; i++) {
+                const offStr = String(offsets[i] || 0).padStart(10, '0');
+                pushStr(`${offStr} 00000 n \n`);
+            }
+
+            pushStr(`trailer\n<< /Size ${totalObjs} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+
+            return concatUint8(chunks);
+        }
+
+        return { extractPages };
+    })();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#722f37">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ботанический ридер">
+
+<!-- Прежний лаконичный фавикон (лист гинкго) -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23722f37'/%3E%3Crect x='5' y='5' width='54' height='54' rx='10' fill='none' stroke='%23d4af37' stroke-width='1.5' opacity='0.6'/%3E%3Cpath d='M32 52 C32 42 32 36 32 30 M32 30 C20 28 14 20 18 13 C23 14 29 18 32 23 C35 18 41 14 46 13 C50 20 44 28 32 30 Z' fill='%23f5f0e6' stroke='%23d4af37' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23722f37'/%3E%3Crect x='14' y='14' width='164' height='164' rx='26' fill='none' stroke='%23d4af37' stroke-width='4' opacity='0.7'/%3E%3Cpath d='M96 156 C96 126 96 108 96 90 M96 90 C60 84 42 60 54 39 C69 42 87 54 96 69 C105 54 123 42 138 39 C150 60 132 84 96 90 Z' fill='%23f5f0e6' stroke='%23d4af37' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
+
+<title>Ботанический ридер — Архивное издание</title>
+
+<script src="https://cloudflare.com"></script>
+
+<style>
+  :root {
+    --bg-outer: #e6dfd3;
+    --bg-paper: #faf7f0;
+    --bg-card: #f3ede0;
+    --text-main: #241f1c;
+    --text-muted: #6e6359;
+    --accent-burgundy: #722f37;
+    --accent-burgundy-dark: #542027;
+    --accent-gold: #a68246;
+    --border-hairline: #d6cbb8;
+    --shadow-soft: 0 4px 20px rgba(36, 31, 28, 0.08);
+    --font-serif: "Georgia", "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --reader-font-size: 18px;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background-color: var(--bg-outer);
+    color: var(--text-main);
+    font-family: var(--font-serif);
+    overflow: hidden;
+  }
+
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 760px;
+    margin: 0 auto;
+    background-color: var(--bg-paper);
+    box-shadow: var(--shadow-soft);
+    border-left: 1px solid var(--border-hairline);
+    border-right: 1px solid var(--border-hairline);
+    position: relative;
+  }
+
+  /* Верхняя панель в стиле каталога Литфонда */
+  .lot-header {
+    padding: 10px 14px 8px;
+    background: var(--bg-paper);
+    border-bottom: 1px solid var(--border-hairline);
+    flex-shrink: 0;
+    transition: margin-top 0.25s ease, opacity 0.2s ease;
+  }
+
+  .app-shell.fullscreen .lot-header {
+    margin-top: -145px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .lot-meta-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-burgundy);
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+
+  .lot-title {
+    margin: 0 0 8px 0;
+    font-size: 18px;
+    line-height: 1.25;
+    font-weight: normal;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .toolbar-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+  }
+
+  .btn-archive {
+    appearance: none;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .btn-archive:active {
+    transform: scale(0.97);
+  }
+
+  .btn-primary {
+    background: var(--accent-burgundy);
+    border-color: var(--accent-burgundy);
+    color: #fff;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-burgundy-dark);
+  }
+
+  .font-controls {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border-hairline);
+    border-radius: 3px;
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .font-controls button {
+    border: none;
+    background: transparent;
+    padding: 6px 9px;
+    font-family: var(--font-serif);
+    font-weight: bold;
+    color: var(--text-main);
+    cursor: pointer;
+    font-size: 13px;
+  }
+
+  .font-controls button:active {
+    background: var(--border-hairline);
+  }
+
+  .font-size-label {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 0 5px;
+    min-width: 34px;
+    text-align: center;
+  }
+
+  /* Вкладки: Текст (Адаптив) / Гербарий / Словарь терминов */
+  .view-tabs {
+    display: flex;
+    border-top: 1px solid var(--border-hairline);
+    margin-top: 8px;
+    padding-top: 6px;
+    gap: 6px;
+  }
+
+  .tab-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 5px 4px;
+    color: var(--text-muted);
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .tab-btn.active {
+    color: var(--accent-burgundy);
+    border-bottom-color: var(--accent-burgundy);
+    font-weight: 600;
+  }
+
+  /* Основная область чтения */
+  .reader-viewport {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 18px 20px 28px;
+    position: relative;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .reader-viewport::-webkit-scrollbar {
+    width: 5px;
+  }
+  .reader-viewport::-webkit-scrollbar-track {
+    background: var(--bg-paper);
+  }
+  .reader-viewport::-webkit-scrollbar-thumb {
+    background: var(--border-hairline);
+    border-radius: 3px;
+  }
+
+  /* Стартовый экран выбора PDF */
+  .empty-state {
+    max-width: 440px;
+    margin: 28px auto;
+    padding: 28px 22px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-hairline);
+    border-radius: 4px;
+    text-align: center;
+  }
+
+  .empty-state-ornament {
+    color: var(--accent-gold);
+    font-size: 20px;
+    letter-spacing: 0.35em;
+    margin-bottom: 12px;
+  }
+
+  .empty-state h2 {
+    margin: 0 0 10px 0;
+    font-size: 20px;
+    font-weight: normal;
+    color: var(--accent-burgundy);
+  }
+
+  .empty-state p {
+    margin: 0 0 20px 0;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--text-muted);
+  }
+
+  .empty-state .btn-upload-large {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 22px;
+    background: var(--accent-burgundy);
+    color: #fff;
+    border: 1px solid var(--accent-burgundy-dark);
+    border-radius: 3px;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  /* Режим адаптивного текста */
+  .reflow-container {
+    font-size: var(--reader-font-size);
+    line-height: 1.65;
+    color: var(--text-main);
+    max-width: 64ch;
+    margin: 0 auto;
+    word-wrap: break-word;
+  }
+
+  .reflow-page-badge {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent-gold);
+    border-bottom: 1px solid var(--border-hairline);
+    padding-bottom: 6px;
+    margin-bottom: 14px;
+  }
+
+  .reflow-container p {
+    margin: 0 0 0.95em 0;
+    text-align: justify;
+    hyphens: auto;
+  }
+
+  .reflow-container .ornament {
+    text-align: center;
+    color: var(--accent-gold);
+    margin: 22px 0;
+    font-size: 18px;
+    letter-spacing: 0.4em;
+  }
+
+  /* Поиск в Гербарии и Словаре */
+  .search-box {
+    width: 100%;
+    padding: 9px 12px;
+    margin-bottom: 14px;
+    border: 1px solid var(--border-hairline);
+    border-radius: 3px;
+    background: #fff;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    color: var(--text-main);
+    outline: none;
+  }
+
+  .search-box:focus {
+    border-color: var(--accent-burgundy);
+  }
+
+  /* Карточки Гербария */
+  .herbarium-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  @media (min-width: 560px) {
+    .herbarium-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .plant-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hairline);
+    border-radius: 3px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .plant-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border-hairline);
+    padding-bottom: 8px;
+  }
+
+  .plant-thumb {
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    background: var(--bg-paper);
+    border: 1px solid var(--border-hairline);
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .plant-title-block h3 {
+    margin: 0;
+    font-size: 16px;
+    color: var(--accent-burgundy);
+    font-weight: 600;
+  }
+
+  .plant-latin {
+    font-style: italic;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .plant-meta {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    color: var(--accent-gold);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .plant-desc {
+    font-size: 14.5px;
+    line-height: 1.5;
+    margin: 0;
+    color: var(--text-main);
+  }
+
+  /* Карточки Словаря терминов */
+  .glossary-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .term-item {
+    background: var(--bg-card);
+    border-left: 3px solid var(--accent-burgundy);
+    border-top: 1px solid var(--border-hairline);
+    border-right: 1px solid var(--border-hairline);
+    border-bottom: 1px solid var(--border-hairline);
+    padding: 10px 14px;
+    border-radius: 0 3px 3px 0;
+  }
+
+  .term-word {
+    font-weight: bold;
+    font-size: 16px;
+    color: var(--accent-burgundy);
+    margin-bottom: 4px;
+  }
+
+  .term-def {
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--text-main);
+    margin: 0;
+  }
+
+  /* Нижняя панель навигации */
+  .bottom-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border-hairline);
+    flex-shrink: 0;
+    gap: 8px;
+    transition: margin-bottom 0.25s ease, opacity 0.2s ease;
+  }
+
+  .app-shell.fullscreen .bottom-nav {
+    margin-bottom: -65px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .nav-btn {
+    flex: 1;
+    padding: 9px 10px;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-paper);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 3px;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .nav-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .nav-btn-bookmark {
+    flex: 0 0 auto;
+    padding: 9px 12px;
+    border: 1px solid var(--accent-gold);
+    background: var(--bg-paper);
+    color: var(--accent-burgundy);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 3px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .nav-btn-bookmark.saved {
+    background: var(--accent-burgundy);
+    color: #fff;
+    border-color: var(--accent-burgundy);
+  }
+
+  .page-indicator {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    color: var(--text-muted);
+    min-width: 74px;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .fs-exit-fab {
+    display: none;
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    z-index: 50;
+    background: rgba(114, 47, 55, 0.88);
+    color: #fff;
+    border: 1px solid var(--accent-gold);
+    border-radius: 20px;
+    padding: 8px 14px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+  }
+
+  .app-shell.fullscreen .fs-exit-fab {
+    display: block;
+  }
+
+  /* Модальное окно закладок */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(36, 31, 28, 0.55);
+    z-index: 100;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  @media (min-width: 600px) {
+    .modal-backdrop {
+      align-items: center;
+    }
+  }
+
+  .modal-sheet {
+    background: var(--bg-paper);
+    width: 100%;
+    max-width: 520px;
+    max-height: 80dvh;
+    border-radius: 8px 8px 0 0;
+    border: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  @media (min-width: 600px) {
+    .modal-sheet {
+      border-radius: 4px;
+    }
+  }
+
+  .modal-header {
+    padding: 12px 16px;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .modal-header h3 {
+    margin: 0;
+    font-size: 16px;
+    color: var(--accent-burgundy);
+    font-weight: normal;
+  }
+
+  .modal-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .bookmark-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-hairline);
+    gap: 10px;
+  }
+
+  .bookmark-info {
+    flex: 1;
+    cursor: pointer;
+  }
+
+  .bookmark-title {
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--text-main);
+  }
+
+  .bookmark-sub {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .toast {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--accent-burgundy);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 4px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  .toast.show {
+    opacity: 1;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell" id="appShell">
+  <!-- Верхняя панель каталога -->
+  <header class="lot-header">
+    <div class="lot-meta-top">
+      <span>Ботанический архив · Читальный зал</span>
+      <span id="fileStatus">Файл не выбран</span>
+    </div>
+    <h1 class="lot-title" id="bookTitle">В поисках редких растений</h1>
+
+    <div class="toolbar-row">
+      <label class="btn-archive btn-primary" for="pdfInput" title="Открыть PDF-файл">
+        <span>Открыть PDF</span>
+      </label>
+      <input type="file" id="pdfInput" accept="application/pdf" class="hidden">
+
+      <div class="font-controls" title="Размер шрифта">
+        <button type="button" id="fontDec">A−</button>
+        <span class="font-size-label" id="fontSizeVal">18px</span>
+        <button type="button" id="fontInc">A+</button>
+      </div>
+
+      <button type="button" class="btn-archive" id="openBookmarksBtn">
+        <span>Закладки (<span id="bmCount">0</span>)</span>
+      </button>
+
+      <button type="button" class="btn-archive" id="fsToggleBtn" title="На весь экран">
+        <span>⛶</span>
+      </button>
+    </div>
+
+    <!-- Ряд из 3 вкладок -->
+    <div class="view-tabs">
+      <button type="button" class="tab-btn active" data-mode="reflow">Текст (Адаптив)</button>
+      <button type="button" class="tab-btn" data-mode="herbarium">Гербарий</button>
+      <button type="button" class="tab-btn" data-mode="glossary">Словарь терминов</button>
+    </div>
+  </header>
+
+  <!-- Область чтения -->
+  <main class="reader-viewport" id="viewport">
+    <!-- Вкладка 1: Адаптивный текст из любого PDF -->
+    <div id="reflowView" class="reflow-container">
+      <div class="empty-state">
+        <div class="empty-state-ornament">❦ ❦ ❦</div>
+        <h2>Откройте PDF-книгу</h2>
+        <p>Ридер автоматически извлечёт текст из любого выбранного PDF-файла, уберёт лишние переносы строк и адаптирует вёрстку под размер шрифта и экран телефона.</p>
+        <label class="btn-upload-large" for="pdfInput">Выбрать файл PDF</label>
+      </div>
+    </div>
+
+    <!-- Вкладка 2: Гербарий -->
+    <div id="herbariumView" class="hidden">
+      <input type="text" class="search-box" id="herbSearch" placeholder="Поиск по названию, латыни или месту сбора...">
+      <div class="herbarium-grid" id="herbariumGrid"></div>
+    </div>
+
+    <!-- Вкладка 3: Словарь терминов -->
+    <div id="glossaryView" class="hidden">
+      <input type="text" class="search-box" id="termSearch" placeholder="Найти ботанический термин...">
+      <div class="glossary-list" id="glossaryList"></div>
+    </div>
+  </main>
+
+  <!-- Плавающая кнопка выхода из полноэкранного режима -->
+  <button type="button" class="fs-exit-fab" id="fsExitBtn">Свернуть экран</button>
+
+  <!-- Нижняя панель навигации -->
+  <footer class="bottom-nav hidden" id="bottomNav">
+    <button type="button" class="nav-btn" id="prevBtn">← Назад</button>
+    <div class="page-indicator" id="pageIndicator" title="Нажмите для перехода к странице">1 / 1</div>
+    <button type="button" class="nav-btn-bookmark" id="bookmarkBtn" title="Поставить закладку">
+      <span id="bmStar">☆</span> <span>Метка</span>
+    </button>
+    <button type="button" class="nav-btn" id="nextBtn">Вперёд →</button>
+  </footer>
+</div>
+
+<!-- Модальное окно закладок -->
+<div class="modal-backdrop" id="bmModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3>Закладки читателя</h3>
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="btn-archive" id="exportCsvBtn">Экспорт CSV</button>
+        <button type="button" class="btn-archive" id="closeBmModal">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="bmListContainer"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cloudflare.com';
+  }
+
+  // Справочник Гербария
+  const HERBARIUM_DATA = [
+    {
+      name: "Венерин башмачок настоящий",
+      latin: "Cypripedium calceolus L.",
+      habitat: "Светлые известняковые леса · Редкий вид",
+      desc: "Многолетняя лесная орхидея с крупным цветком. Жёлтая вздутая губа окружена четырьмя красно-бурыми заострёнными листочками околоцветника. Зацветает на 15–18-й год жизни.",
+      svg: `<svg viewBox="0 0 48 48" width="36" height="36"><path d="M24 42V22" stroke="#542027" stroke-width="2"/><path d="M24 22L10 12M24 22L38 12M24 22L12 28M24 22L36 28" stroke="#722f37" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="24" cy="24" rx="6" ry="8" fill="#d4af37" stroke="#542027" stroke-width="1.5"/></svg>`
+    },
+    {
+      name: "Росянка круглолистная",
+      latin: "Drosera rotundifolia L.",
+      habitat: "Сфагновые верховые болота",
+      desc: "Насекомоядное растение с прикорневой розеткой округлых листьев на длинных черешках. Железистые волоски выделяют пищеварительный фермент для усвоения азота из пойманных насекомых.",
+      svg: `<svg viewBox="0 0 48 48" width="36" height="36"><path d="M24 40C24 32 18 28 18 22" stroke="#542027" stroke-width="2" fill="none"/><circle cx="18" cy="20" r="7" fill="#a68246" opacity="0.35" stroke="#722f37" stroke-width="1.5"/><path d="M18 10V13M11 13L13 15M25 13L23 15M9 20H12M27 20H24" stroke="#722f37" stroke-width="1.5" stroke-linecap="round"/></svg>`
+    },
+    {
+      name: "Прострел раскрытый (Сон-трава)",
+      latin: "Pulsatilla patens (L.) Mill.",
+      habitat: "Сухие сосновые боры · Первоцвет",
+      desc: "Ранневесенний первоцвет семейства Лютиковые. Крупный фиолетовый цветок с многочисленными жёлтыми тычинками появляется раньше листьев и защищён густым серебристым опушением.",
+      svg: `<svg viewBox="0 0 48 48" width="36" height="36"><path d="M24 42V26" stroke="#542027" stroke-width="2"/><path d="M15 14C15 24 20 28 24 28C28 28 33 24 33 14C29 17 26 15 24 12C22 15 19 17 15 14Z" fill="#722f37" opacity="0.85"/><circle cx="24" cy="20" r="3" fill="#d4af37"/></svg>`
+    },
+    {
+      name: "Линнея северная",
+      latin: "Linnaea borealis L.",
+      habitat: "Тенистые хвойные леса · Реликт",
+      desc: "Вечнозелёный стелющийся кустарничек с тонким цветоносом, несущим два поникающих бледно-розовых колокольчика с тонким миндальным ароматом. Любимый цветок Карла Линнея.",
+      svg: `<svg viewBox="0 0 48 48" width="36" height="36"><path d="M24 42V16C24 12 16 12 16 18M24 16C24 12 32 12 32 18" stroke="#542027" stroke-width="1.8" fill="none"/><path d="M13 18H19L20 24H12Z" fill="#d4af37" stroke="#722f37" stroke-width="1.3"/><path d="M29 18H35L36 24H28Z" fill="#d4af37" stroke="#722f37" stroke-width="1.3"/></svg>`
+    },
+    {
+      name: "Кувшинка белоснежная",
+      latin: "Nymphaea candida C. Presl",
+      habitat: "Тихие лесные озёра и старицы",
+      desc: "Водное многолетнее растение с мощным корневищем и крупными плавающими листьями. Цветки раскрываются утром и закрываются на ночь, погружаясь в воду в пасмурную погоду.",
+      svg: `<svg viewBox="0 0 48 48" width="36" height="36"><ellipse cx="24" cy="34" rx="16" ry="4" fill="#a68246" opacity="0.3"/><path d="M24 14L19 28H29Z" fill="#faf7f0" stroke="#722f37" stroke-width="1.5"/><path d="M16 18L13 29H21Z" fill="#faf7f0" stroke="#722f37" stroke-width="1.5"/><path d="M32 18L27 29H35Z" fill="#faf7f0" stroke="#722f37" stroke-width="1.5"/></svg>`
+    },
+    {
+      name: "Плаун булавовидный",
+      latin: "Lycopodium clavatum L.",
+      habitat: "Зеленомошные сосняки",
+      desc: "Древнее споровое растение, чьи предки образовывали леса каменноугольного периода. Длинные стелющиеся побеги густо покрыты мелкими мягкими листочками-филлоидами.",
+      svg: `<svg viewBox="0 0 48 48" width="36" height="36"><path d="M10 38C18 36 24 30 24 22V12M24 22L31 14" stroke="#542027" stroke-width="2" fill="none"/><rect x="22" y="8" width="4" height="8" rx="2" fill="#a68246"/><rect x="29" y="10" width="4" height="8" rx="2" transform="rotate(25 31 14)" fill="#a68246"/></svg>`
+    }
+  ];
+
+  // Словарь ботанических терминов
+  const GLOSSARY_TERMS = [
+    { term: "Автохория", def: "Самостоятельное распространение семян и спор растением без помощи ветра, воды или животных (например, скручивание створок плода или выстреливание семян)." },
+    { term: "Бинокуляр (Стереомикроскоп)", def: "Оптический прибор с двумя окулярами, дающий объёмное изображение мелких деталей цветка, опушения стебля или спорангиев при небольшом увеличении." },
+    { term: "Гербарная рубашка", def: "Лист сложенной вдвое непроклеенной бумаги (обычно газетной), в который укладывается растение при сушке под прессом для впитывания влаги." },
+    { term: "Микориза (Грибокорень)", def: "Взаимовыгодное сожительство (симбиоз) мицелия гриба с корнями высших растений. Критически важна для прорастания семян орхидей и питания лесных деревьев." },
+    { term: "Морфология растений", def: "Раздел ботаники, изучающий внешнее строение, форму и закономерности развития органов растения (корня, стебля, листа, цветка)." },
+    { term: "Околоцветник", def: "Стерильная часть цветка, окружающая тычинки и пестики и защищающая их. Может быть простым или двойным (разделённым на чашечку и венчик)." },
+    { term: "Первоцветы (Эфемероиды)", def: "Многолетние травянистые растения, успевающие отцвести и дать семена ранней весной до полного распускания листьев на деревьях." },
+    { term: "Реликт", def: "Вид растения, сохранившийся от древних геологических эпох (например, ледникового периода) и ныне обитающий на ограниченной территории." },
+    { term: "Сфагнум", def: "Род болотных белых мхов, способных удерживать воду массой в 20–25 раз больше собственного сухого веса и создающих кислую бескислородную среду верховых болот." },
+    { term: "Эндемик", def: "Вид растения, встречающийся исключительно в пределах одного небольшого географического региона (одного хребта, острова или речной долины)." }
+  ];
+
+  // Состояние приложения
+  const state = {
+    pdfDoc: null,
+    bookName: "",
+    currentPage: 1,
+    totalPages: 0,
+    mode: 'reflow', // 'reflow' | 'herbarium' | 'glossary'
+    fontSize: 18,
+    bookmarks: [],
+    touchStartX: 0,
+    touchStartY: 0
+  };
+
+  // Элементы DOM
+  const appShell = document.getElementById('appShell');
+  const viewport = document.getElementById('viewport');
+  const reflowView = document.getElementById('reflowView');
+  const herbariumView = document.getElementById('herbariumView');
+  const glossaryView = document.getElementById('glossaryView');
+  const bottomNav = document.getElementById('bottomNav');
+  const pageIndicator = document.getElementById('pageIndicator');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const bookmarkBtn = document.getElementById('bookmarkBtn');
+  const bmStar = document.getElementById('bmStar');
+  const bmCount = document.getElementById('bmCount');
+  const toast = document.getElementById('toast');
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+
+  // Закладки и сохранение позиции в localStorage
+  function getStorageKey() {
+    return 'botanic_reader_bm_' + (state.bookName || 'default').replace(/\s+/g, '_');
+  }
+
+  function getPosKey() {
+    return 'botanic_reader_pos_' + (state.bookName || 'default').replace(/\s+/g, '_');
+  }
+
+  function loadBookmarks() {
+    try {
+      const raw = localStorage.getItem(getStorageKey());
+      state.bookmarks = raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      state.bookmarks = [];
+    }
+    updateBookmarkUI();
+  }
+
+  function saveBookmarks() {
+    try {
+      localStorage.setItem(getStorageKey(), JSON.stringify(state.bookmarks));
+    } catch (e) {}
+    updateBookmarkUI();
+  }
+
+  function updateBookmarkUI() {
+    bmCount.textContent = state.bookmarks.length;
+    const isSaved = state.bookmarks.some(b => b.page === state.currentPage);
+    if (isSaved) {
+      bookmarkBtn.classList.add('saved');
+      bmStar.textContent = '★';
+    } else {
+      bookmarkBtn.classList.remove('saved');
+      bmStar.textContent = '☆';
+    }
+  }
+
+  function toggleBookmark() {
+    if (!state.pdfDoc) return;
+    const idx = state.bookmarks.findIndex(b => b.page === state.currentPage);
+    if (idx >= 0) {
+      state.bookmarks.splice(idx, 1);
+      showToast('Закладка снята');
+    } else {
+      const firstPara = reflowView.querySelector('p');
+      const snippet = firstPara
+        ? firstPara.textContent.slice(0, 48).trim() + '…'
+        : `Страница ${state.currentPage}`;
+      state.bookmarks.push({
+        page: state.currentPage,
+        label: snippet,
+        date: new Date().toLocaleDateString('ru-RU')
+      });
+      state.bookmarks.sort((a, b) => a.page - b.page);
+      showToast('Закладка сохранена');
+    }
+    saveBookmarks();
+  }
+
+  // Автоматическое извлечение и перевёрстка текста из PDF
+  async function renderCurrentPage() {
+    if (!state.pdfDoc) return;
+
+    viewport.scrollTop = 0;
+    pageIndicator.textContent = `${state.currentPage} / ${state.totalPages}`;
+    prevBtn.disabled = state.currentPage <= 1;
+    nextBtn.disabled = state.currentPage >= state.totalPages;
+    updateBookmarkUI();
+
+    try {
+      localStorage.setItem(getPosKey(), String(state.currentPage));
+    } catch (e) {}
+
+    reflowView.innerHTML = '<p style="color:var(--text-muted); text-align:center;">Обработка страницы...</p>';
+
+    try {
+      const page = await state.pdfDoc.getPage(state.currentPage);
+      const textContent = await page.getTextContent();
+
+      // Сортируем текстовые блоки сверху вниз, слева направо
+      const items = textContent.items.slice().sort((a, b) => {
+        const dy = b.transform[5] - a.transform[5];
+        if (Math.abs(dy) > 4) return dy;
+        return a.transform[4] - b.transform[4];
+      });
+
+      let paragraphs = [];
+      let currentPara = '';
+      let lastY = null;
+      let lastHeight = 12;
+
+      for (const item of items) {
+        const str = item.str;
+        if (!str.trim() && !currentPara) continue;
+
+        const y = item.transform[5];
+        const height = Math.abs(item.height) || lastHeight;
+
+        if (lastY !== null && Math.abs(y - lastY) > height * 1.45) {
+          if (currentPara.trim()) paragraphs.push(currentPara.trim());
+          currentPara = str.trimStart();
+        } else {
+          // Склейка дефисных переносов слов на стыке строк
+          if (/[а-яёa-z]-$/i.test(currentPara.trimEnd())) {
+            currentPara = currentPara.trimEnd().slice(0, -1) + str.trimStart();
+          } else {
+            const needSpace = currentPara && !currentPara.endsWith(' ') && !str.startsWith(' ');
+            currentPara += (needSpace ? ' ' : '') + str;
+          }
+        }
+        lastY = y;
+        lastHeight = height;
+      }
+      if (currentPara.trim()) paragraphs.push(currentPara.trim());
+
+      if (paragraphs.length === 0) {
+        reflowView.innerHTML = `
+          <div class="reflow-page-badge">Страница ${state.currentPage} из ${state.totalPages}</div>
+          <p style="color:var(--text-muted);">На этой странице отсутствует текстовый слой (иллюстрация или скан без распознавания текста).</p>
+        `;
+      } else {
+        reflowView.innerHTML = `
+          <div class="reflow-page-badge">Страница ${state.currentPage} из ${state.totalPages}</div>
+          ${paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('')}
+          <div class="ornament">❦ ❦ ❦</div>
+        `;
+      }
+    } catch (err) {
+      reflowView.innerHTML = `<p>Ошибка чтения страницы: ${escapeHtml(err.message)}</p>`;
+    }
+  }
+
+  function escapeHtml(text) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  // Отрисовка Гербария
+  function renderHerbarium(filter = '') {
+    const q = filter.trim().toLowerCase();
+    const filtered = HERBARIUM_DATA.filter(item =>
+      item.name.toLowerCase().includes(q) ||
+      item.latin.toLowerCase().includes(q) ||
+      item.habitat.toLowerCase().includes(q) ||
+      item.desc.toLowerCase().includes(q)
+    );
+    const grid = document.getElementById('herbariumGrid');
+    if (filtered.length === 0) {
+      grid.innerHTML = '<p style="color:var(--text-muted); text-align:center;">Растения по запросу не найдены.</p>';
+      return;
+    }
+    grid.innerHTML = filtered.map(item => `
+      <div class="plant-card">
+        <div class="plant-header">
+          <div class="plant-thumb">${item.svg}</div>
+          <div class="plant-title-block">
+            <h3>${item.name}</h3>
+            <div class="plant-latin">${item.latin}</div>
+          </div>
+        </div>
+        <div class="plant-meta">${item.habitat}</div>
+        <p class="plant-desc">${item.desc}</p>
+      </div>
+    `).join('');
+  }
+
+  // Отрисовка Словаря терминов
+  function renderGlossary(filter = '') {
+    const q = filter.trim().toLowerCase();
+    const filtered = GLOSSARY_TERMS.filter(item =>
+      item.term.toLowerCase().includes(q) ||
+      item.def.toLowerCase().includes(q)
+    );
+    const list = document.getElementById('glossaryList');
+    if (filtered.length === 0) {
+      list.innerHTML = '<p style="color:var(--text-muted); text-align:center;">Термины не найдены.</p>';
+      return;
+    }
+    list.innerHTML = filtered.map(item => `
+      <div class="term-item">
+        <div class="term-word">${item.term}</div>
+        <p class="term-def">${item.def}</p>
+      </div>
+    `).join('');
+  }
+
+  // Переключение вкладок
+  function switchTab(mode) {
+    state.mode = mode;
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
+
+    reflowView.classList.toggle('hidden', mode !== 'reflow');
+    herbariumView.classList.toggle('hidden', mode !== 'herbarium');
+    glossaryView.classList.toggle('hidden', mode !== 'glossary');
+    bottomNav.classList.toggle('hidden', mode !== 'reflow' || !state.pdfDoc);
+
+    viewport.scrollTop = 0;
+  }
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.mode));
+  });
+
+  document.getElementById('herbSearch').addEventListener('input', (e) => renderHerbarium(e.target.value));
+  document.getElementById('termSearch').addEventListener('input', (e) => renderGlossary(e.target.value));
+
+  // Загрузка любого PDF
+  document.getElementById('pdfInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!window.pdfjsLib) {
+      showToast('Не удалось загрузить модуль PDF.js');
+      return;
+    }
+
+    showToast('Открытие PDF...');
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      state.pdfDoc = await loadingTask.promise;
+      state.bookName = file.name.replace(/\.pdf$/i, '');
+      state.totalPages = state.pdfDoc.numPages;
+
+      // Восстанавливаем последнюю прочитанную страницу для этой книги
+      const savedPos = Number(localStorage.getItem(getPosKey()));
+      state.currentPage = (savedPos >= 1 && savedPos <= state.totalPages) ? savedPos : 1;
+
+      document.getElementById('bookTitle').textContent = state.bookName;
+      document.getElementById('fileStatus').textContent = `PDF · ${state.totalPages} стр.`;
+
+      loadBookmarks();
+      switchTab('reflow');
+      renderCurrentPage();
+      showToast('Книга загружена');
+    } catch (err) {
+      showToast('Ошибка чтения файла PDF');
+    }
+  });
+
+  // Быстрый переход на номер страницы по нажатию на индикатор
+  pageIndicator.addEventListener('click', () => {
+    if (!state.pdfDoc) return;
+    const input = prompt(`Перейти к странице (1 – ${state.totalPages}):`, String(state.currentPage));
+    const num = Number(input);
+    if (num >= 1 && num <= state.totalPages) {
+      state.currentPage = Math.floor(num);
+      renderCurrentPage();
+    }
+  });
+
+  // Размер шрифта
+  function updateFontSize(delta) {
+    state.fontSize = Math.min(30, Math.max(13, state.fontSize + delta));
+    document.documentElement.style.setProperty('--reader-font-size', state.fontSize + 'px');
+    document.getElementById('fontSizeVal').textContent = state.fontSize + 'px';
+  }
+
+  document.getElementById('fontInc').addEventListener('click', () => updateFontSize(2));
+  document.getElementById('fontDec').addEventListener('click', () => updateFontSize(-2));
+
+  // Навигация
+  function goPage(delta) {
+    if (!state.pdfDoc) return;
+    const next = state.currentPage + delta;
+    if (next >= 1 && next <= state.totalPages) {
+      state.currentPage = next;
+      renderCurrentPage();
+    }
+  }
+
+  prevBtn.addEventListener('click', () => goPage(-1));
+  nextBtn.addEventListener('click', () => goPage(1));
+  bookmarkBtn.addEventListener('click', toggleBookmark);
+
+  // Свайпы пальцем во вкладке текста
+  viewport.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      state.touchStartX = e.touches[0].clientX;
+      state.touchStartY = e.touches[0].clientY;
+    }
+  }, { passive: true });
+
+  viewport.addEventListener('touchend', (e) => {
+    if (state.mode !== 'reflow' || !state.pdfDoc || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - state.touchStartX;
+    const dy = e.changedTouches[0].clientY - state.touchStartY;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (dx < 0) goPage(1);
+      else goPage(-1);
+    }
+  }, { passive: true });
+
+  // Полноэкранный режим
+  function toggleFullscreen(forceExit = false) {
+    const isFs = appShell.classList.contains('fullscreen');
+    if (forceExit || isFs) {
+      appShell.classList.remove('fullscreen');
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    } else {
+      appShell.classList.add('fullscreen');
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    }
+  }
+
+  document.getElementById('fsToggleBtn').addEventListener('click', () => toggleFullscreen(false));
+  document.getElementById('fsExitBtn').addEventListener('click', () => toggleFullscreen(true));
+
+  // Модальное окно закладок
+  const bmModal = document.getElementById('bmModal');
+  const bmListContainer = document.getElementById('bmListContainer');
+
+  function renderBookmarksModal() {
+    if (!state.pdfDoc) {
+      bmListContainer.innerHTML = '<p style="color:var(--text-muted); font-size:14px;">Сначала откройте PDF-файл.</p>';
+      return;
+    }
+    if (state.bookmarks.length === 0) {
+      bmListContainer.innerHTML = '<p style="color:var(--text-muted); font-size:14px;">Закладок для этой книги пока нет. Нажмите «☆ Метка» внизу экрана на нужной странице.</p>';
+      return;
+    }
+    bmListContainer.innerHTML = state.bookmarks.map((b, i) => `
+      <div class="bookmark-item">
+        <div class="bookmark-info" data-page="${b.page}">
+          <div class="bookmark-title">${escapeHtml(b.label)}</div>
+          <div class="bookmark-sub">Страница ${b.page} · Добавлено ${b.date}</div>
+        </div>
+        <button type="button" class="btn-archive" data-del="${i}">Удалить</button>
+      </div>
+    `).join('');
+
+    bmListContainer.querySelectorAll('.bookmark-info').forEach(el => {
+      el.addEventListener('click', () => {
+        state.currentPage = Number(el.dataset.page);
+        bmModal.classList.remove('open');
+        switchTab('reflow');
+        renderCurrentPage();
+      });
+    });
+
+    bmListContainer.querySelectorAll('[data-del]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.bookmarks.splice(Number(btn.dataset.del), 1);
+        saveBookmarks();
+        renderBookmarksModal();
+      });
+    });
+  }
+
+  document.getElementById('openBookmarksBtn').addEventListener('click', () => {
+    renderBookmarksModal();
+    bmModal.classList.add('open');
+  });
+
+  document.getElementById('closeBmModal').addEventListener('click', () => bmModal.classList.remove('open'));
+  bmModal.addEventListener('click', (e) => {
+    if (e.target === bmModal) bmModal.classList.remove('open');
+  });
+
+  document.getElementById('exportCsvBtn').addEventListener('click', () => {
+    if (state.bookmarks.length === 0) {
+      showToast('Список закладок пуст');
+      return;
+    }
+    const rows = [['Книга', 'Страница', 'Фрагмент', 'Дата']];
+    state.bookmarks.forEach(b => rows.push([state.bookName, b.page, b.label, b.date]));
+    const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `zakladki_${state.bookName || 'book'}.csv`;
+    a.click();
+  });
+
+  // Инициализация справочников
+  renderHerbarium();
+  renderGlossary();
+</script>
+</body>
+</html>
